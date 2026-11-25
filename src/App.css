@@ -2305,6 +2305,7 @@
 .trello-board { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .trello-lists { flex: 1; min-height: 0; padding-bottom: 10px; }
 .trello-list { max-height: 100%; }
+.trello-list > * { flex-shrink: 0; }
 .trello-list-header[draggable="true"] { cursor: grab; }
 .trello-list--dragging { opacity: .4; }
 .trello-list-drop-indicator { flex: 0 0 4px; align-self: stretch; margin: 0 -9px; border-radius: 4px; background: var(--accent); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent); }
