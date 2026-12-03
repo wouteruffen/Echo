@@ -13,6 +13,18 @@ const priorityOrder: KanbanPriority[] = ['high', 'medium', 'low']
 const priorityColors: Record<KanbanPriority, string> = { high: 'var(--red)', medium: 'var(--amber)', low: 'var(--green)' }
 const dateValue = (value: string | null) => value ? value.slice(0, 10) : ''
 
+/** Expanded/collapsed state of completed-card history, per list, stored on this device only. */
+const HISTORY_STORAGE_KEY = 'echo.kanban.completedHistoryOpen'
+function readHistoryOpen(): Record<string, boolean> {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) ?? '{}')
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, boolean] => typeof entry[1] === 'boolean'))
+  } catch { return {} }
+}
+const isDoneList = (list: KanbanList | undefined) => list?.system_status === 'done'
+const completedLabel = (count: number) => `${count} afgeronde ${count === 1 ? 'taak' : 'taken'}`
+
 export default function KanbanBoard() {
   const [lists, setLists] = useState<KanbanList[]>([])
   const [cards, setCards] = useState<KanbanCard[]>([])
@@ -48,6 +60,15 @@ export default function KanbanBoard() {
   const [listDragId, setListDragId] = useState<string | null>(null)
   const [listDropIndex, setListDropIndex] = useState<number | null>(null)
   const [scrollState, setScrollState] = useState({ left: false, right: false })
+  const [historyOpen, setHistoryOpen] = useState<Record<string, boolean>>(readHistoryOpen)
+
+  function toggleHistory(listId: string, open: boolean) {
+    setHistoryOpen((current) => {
+      const next = { ...current, [listId]: open }
+      try { localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next)) } catch { /* storage unavailable: keep in memory only */ }
+      return next
+    })
+  }
 
   const updateScrollState = useCallback(() => {
     const el = listsRef.current
@@ -130,7 +151,10 @@ export default function KanbanBoard() {
     const source = lists.find((list) => card.list_id ? list.id === card.list_id : list.system_status === card.status)
     const targetCards = cardsFor(target).filter((item) => item.id !== cardId)
     const index = Math.max(0, Math.min(rawIndex, targetCards.length))
-    const moved: KanbanCard = { ...card, list_id: target.id, status: target.system_status ?? card.status }
+    // Mirrors the database trigger so the UI is right before the server answers:
+    // entering the done list stamps completed_at, leaving it reopens the card.
+    const completedAt = isDoneList(target) ? (isDoneList(source) ? card.completed_at ?? null : new Date().toISOString()) : null
+    const moved: KanbanCard = { ...card, list_id: target.id, status: target.system_status ?? card.status, completed_at: completedAt }
     targetCards.splice(index, 0, moved)
 
     const placements = new Map<string, CardPlacement>()
@@ -145,7 +169,11 @@ export default function KanbanBoard() {
     if (!changed.length) return
 
     const previous = cards
-    setCards((all) => all.map((item) => { const placement = placements.get(item.id); return placement ? { ...item, ...placement } : item }))
+    setCards((all) => all.map((item) => {
+      const placement = placements.get(item.id)
+      if (!placement) return item
+      return item.id === cardId ? { ...item, ...placement, completed_at: completedAt } : { ...item, ...placement }
+    }))
     try { await moveCards(changed) }
     catch { setCards(previous); setError('De kaart kon niet worden verplaatst. De vorige volgorde is hersteld; probeer het opnieuw.') }
   }
@@ -306,8 +334,13 @@ export default function KanbanBoard() {
     {error && <p className="kanban-state kanban-state--error" role="alert">{error}</p>}
     <div className="trello-lists" aria-label="Kanbanbord" ref={listsRef} onScroll={updateScrollState}>
       {lists.map((list, listIndex) => {
-        const visibleCards = cardsFor(list)
+        const listCards = cardsFor(list)
         const isDropList = dropTarget?.listId === list.id
+        // Completed work stays in Supabase; the done list only shows it compactly until expanded.
+        const historyList = isDoneList(list) && listCards.length > 0
+        const historyCollapsed = historyList && !historyOpen[list.id]
+        const visibleCards = historyCollapsed ? [] : listCards
+        const lastCompleted = historyList ? listCards.reduce<string | null>((latest, card) => card.completed_at && (!latest || card.completed_at > latest) ? card.completed_at : latest, null) : null
         const indicator = <div className="trello-drop-indicator" aria-hidden="true" />
         const listIndicator = <div className="trello-list-drop-indicator" aria-hidden="true" onDragOver={(event) => { event.preventDefault() }} onDrop={dropList} />
         return <Fragment key={list.id}>
@@ -324,7 +357,7 @@ export default function KanbanBoard() {
                   onBlur={() => { void commitRename() }}
                   onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } else if (event.key === 'Escape') { event.preventDefault(); setRenaming(null) } }} />
               : <h2 tabIndex={0} title="Dubbelklik om te hernoemen" onDoubleClick={() => setRenaming({ listId: list.id, value: list.title })}
-                  onKeyDown={(event) => { if (event.key === 'Enter' || event.key === 'F2') { event.preventDefault(); setRenaming({ listId: list.id, value: list.title }) } }}>{list.title}</h2>}<div className="trello-list-actions"><span>{visibleCards.length}</span>
+                  onKeyDown={(event) => { if (event.key === 'Enter' || event.key === 'F2') { event.preventDefault(); setRenaming({ listId: list.id, value: list.title }) } }}>{list.title}</h2>}<div className="trello-list-actions"><span>{listCards.length}</span>
             <button className="trello-menu-trigger" type="button" aria-label={`Acties voor ${list.title}`} aria-haspopup="menu" aria-expanded={menu?.listId === list.id}
               onClick={(event) => { const anchor = event.currentTarget; setMenu((current) => current?.listId === list.id ? null : { listId: list.id, anchor, mode: 'main' }) }}>•••</button>
             {menu?.listId === list.id && <ListMenu key={menu.mode} anchor={menu.anchor} label={menu.mode === 'color' ? `Kleur voor ${list.title}` : `Acties voor ${list.title}`} onClose={closeMenu}
@@ -336,6 +369,17 @@ export default function KanbanBoard() {
                 ...LIST_COLORS.map((color) => ({ label: listColorLabels[color], swatch: `var(--list-${color})`, selected: list.color === color, onSelect: () => { void changeListColor(list, color) } })),
               ]} />}
           </div></header>
+          {historyList && (historyCollapsed
+            ? <button type="button" className="trello-history-toggle" aria-expanded={false} onClick={() => toggleHistory(list.id, true)}>
+                <span className="trello-history-check" aria-hidden="true">✓</span>
+                <span className="trello-history-text"><strong>{completedLabel(listCards.length)}</strong>{lastCompleted && <small>Laatst afgerond {readDate(lastCompleted)}</small>}</span>
+                <span className="trello-history-action">Toon geschiedenis</span>
+              </button>
+            : <button type="button" className="trello-history-toggle trello-history-toggle--open" aria-expanded={true} onClick={() => toggleHistory(list.id, false)}>
+                <span className="trello-history-check" aria-hidden="true">✓</span>
+                <span className="trello-history-text"><strong>{completedLabel(listCards.length)}</strong></span>
+                <span className="trello-history-action">Verberg geschiedenis</span>
+              </button>)}
           <div className="trello-cards" role="list" aria-label={`Kaarten in ${list.title}`}>
             {visibleCards.map((card, index) => <div key={card.id} role="listitem" className="trello-card-slot">
               {isDropList && dropTarget.index === index && indicator}
@@ -358,10 +402,10 @@ export default function KanbanBoard() {
                   ] : lists.filter((target) => target.id !== list.id).map((target) => ({ label: `→ ${target.title}`, onSelect: () => { void moveCard(card.id, target, cardsFor(target).length) } }))} />}
                 <strong>{card.title}</strong>
                 {card.description && <p>{card.description}</p>}
-                <footer><span className={`kanban-priority kanban-priority--${card.priority}`}>{priorityLabels[card.priority]}</span>{readDate(card.due_at) && <span className="kanban-due-date">◷ {readDate(card.due_at)}</span>}</footer>
+                <footer><span className={`kanban-priority kanban-priority--${card.priority}`}>{priorityLabels[card.priority]}</span>{readDate(card.due_at) && <span className="kanban-due-date">◷ {readDate(card.due_at)}</span>}{isDoneList(list) && readDate(card.completed_at ?? null) && <span className="kanban-completed-date" title="Afgerond">✓ {readDate(card.completed_at ?? null)}</span>}</footer>
               </article>
             </div>)}
-            {isDropList && dropTarget.index >= visibleCards.length && indicator}
+            {isDropList && (historyCollapsed || dropTarget.index >= visibleCards.length) && indicator}
           </div>
           {cardList?.id === list.id ? <form ref={addCardFormRef} className="trello-add-card-form" onSubmit={addCard}><input autoFocus value={newTitle} onChange={(event) => setNewTitle(event.target.value)} placeholder="Titel van deze kaart" aria-label="Titel van nieuwe kaart" /><div><button type="submit" className="kanban-add-button" disabled={saving}>Toevoegen</button><button type="button" className="trello-text-button" onClick={() => setCardList(null)}>Annuleren</button></div></form> : <button className="trello-add-card" type="button" onClick={() => setCardList(list)}>＋ Kaart toevoegen</button>}
         </article>

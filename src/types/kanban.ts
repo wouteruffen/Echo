@@ -26,6 +26,8 @@ export interface KanbanCard {
   list_id: string | null
   created_at: string
   updated_at: string
+  /** Set by the database when the card enters the done list; null when open or reopened. Missing before the completion migration ran. */
+  completed_at?: string | null
 }
 
 export interface AgentProposal {

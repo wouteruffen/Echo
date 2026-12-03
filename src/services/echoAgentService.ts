@@ -10,9 +10,17 @@ export interface CardProposal {
   reasoning: string
 }
 
+/** What the Edge Function actually sent to the AI, decided server-side. */
+export interface AnalysisContext {
+  /** Number of recently completed cards included as a compact summary (0 when the setting is off). */
+  completedTasks: number
+}
+
 export interface CardAnalysis {
   proposalId: string
   proposal: CardProposal
+  /** Missing when an older version of the Edge Function is still deployed. */
+  context?: AnalysisContext
 }
 
 export interface KanbanSubtask {
@@ -23,7 +31,8 @@ export interface KanbanSubtask {
   position: number
 }
 
-const cardFields = 'id, title, description, status, priority, due_at, position, list_id, created_at, updated_at'
+// '*' also returns `completed_at` once the completion migration has run.
+const cardFields = '*'
 const subtaskFields = 'id, card_id, title, completed, position'
 
 function client() {

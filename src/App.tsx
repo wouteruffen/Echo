@@ -36,7 +36,7 @@ export default function App() {
       />
       {session && <div className="account-mobile"><AccountMenu session={session} /></div>}
       <button className="settings-fab" type="button" aria-label="Instellingen openen" onClick={() => setSettingsOpen(true)}>⚙</button>
-      {settingsOpen && <SettingsModal background={background} onSelectBackground={setBackground} onReset={resetBackground} onClose={closeSettings} />}
+      {settingsOpen && <SettingsModal background={background} onSelectBackground={setBackground} onReset={resetBackground} onClose={closeSettings} userId={session?.user.id ?? null} />}
       <main className="main scrollable">
         <Routes>
           <Route path="/" element={

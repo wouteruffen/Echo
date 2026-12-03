@@ -4,7 +4,9 @@ import type { KanbanCard, KanbanList, KanbanPriority, KanbanStatus, ListColor } 
 // '*' keeps older databases (without the optional `color` column) working.
 const listFields = '*'
 const withColor = (list: Omit<KanbanList, 'color'> & { color?: ListColor | null }): KanbanList => ({ ...list, color: list.color ?? null })
-const cardFields = 'id, title, description, status, priority, due_at, position, list_id, created_at, updated_at'
+// '*' keeps older databases (without the optional `completed_at` column) working.
+const cardFields = '*'
+const withCompletedAt = (card: KanbanCard): KanbanCard => ({ ...card, completed_at: card.completed_at ?? null })
 const defaultLists: Array<Pick<KanbanList, 'title' | 'system_status' | 'position'>> = [
   { title: 'Inbox', system_status: 'inbox', position: 0 },
   { title: 'Te doen', system_status: 'todo', position: 1 },
@@ -42,7 +44,7 @@ export async function createList(title: string, position: number): Promise<Kanba
 export async function listCards(): Promise<KanbanCard[]> {
   const { data, error } = await client().from('kanban_cards').select(cardFields).order('position').order('created_at')
   if (error) throw error
-  return data as KanbanCard[]
+  return (data as KanbanCard[]).map(withCompletedAt)
 }
 
 export async function createCard(title: string, list: KanbanList): Promise<KanbanCard> {
@@ -50,13 +52,13 @@ export async function createCard(title: string, list: KanbanList): Promise<Kanba
   if (!cleanTitle) throw new Error('Een kaart heeft een titel nodig.')
   const { data, error } = await client().from('kanban_cards').insert({ title: cleanTitle, status: list.system_status ?? 'inbox', priority: 'medium', list_id: list.id }).select(cardFields).single()
   if (error) throw error
-  return data as KanbanCard
+  return withCompletedAt(data as KanbanCard)
 }
 
 export async function updateCardStatus(id: string, status: KanbanStatus): Promise<KanbanCard> {
   const { data, error } = await client().from('kanban_cards').update({ status }).eq('id', id).select(cardFields).single()
   if (error) throw error
-  return data as KanbanCard
+  return withCompletedAt(data as KanbanCard)
 }
 
 export async function updateCardDetails(id: string, details: { title: string; description: string | null; priority: KanbanPriority; dueAt: string | null; list: KanbanList }): Promise<KanbanCard> {
@@ -64,7 +66,7 @@ export async function updateCardDetails(id: string, details: { title: string; de
   if (!title) throw new Error('Een kaart heeft een titel nodig.')
   const { data, error } = await client().from('kanban_cards').update({ title, description: details.description, priority: details.priority, due_at: details.dueAt, list_id: details.list.id, status: details.list.system_status ?? 'inbox' }).eq('id', id).select(cardFields).single()
   if (error) throw error
-  return data as KanbanCard
+  return withCompletedAt(data as KanbanCard)
 }
 
 export async function renameList(id: string, title: string): Promise<KanbanList> {

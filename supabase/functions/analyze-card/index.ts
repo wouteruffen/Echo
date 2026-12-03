@@ -6,8 +6,11 @@
 // - The caller only sends { cardId }. Card data is read server-side with the caller's own JWT,
 //   so Row Level Security guarantees the card belongs to that user. No service-role key is used.
 // - GEMINI_API_KEY is read from the function environment and never returned or logged.
+// - Completed-card history is only used when the user enabled profiles.ai_use_completed_history.
+//   It is fetched here, server-side and under RLS; nothing the client sends besides cardId is trusted.
+//   Gemini only receives a compact summary (title, priority, completion date, list name), never descriptions.
 
-import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.49.4'
 
 /**
  * Gemini model used for card analysis. Must be a model with a free tier in the Gemini API.
@@ -21,6 +24,10 @@ const GEMINI_TIMEOUT_MS = 25_000
 /** Long descriptions are cut off before they are sent to Gemini. */
 const MAX_DESCRIPTION_CHARS = 4000
 const MAX_SUBTASKS = 5
+/** Completed-card history sent as context (only when the user opted in). */
+const MAX_HISTORY_CARDS = 20
+const HISTORY_DAYS = 30
+const MAX_HISTORY_TITLE_CHARS = 120
 /** Simple abuse guard: maximum analyses per user per minute. */
 const MAX_ANALYSES_PER_MINUTE = 5
 
@@ -31,6 +38,20 @@ const corsHeaders = {
 }
 
 type Priority = 'low' | 'medium' | 'high'
+
+interface CompletedSummary {
+  titel: string
+  prioriteit: Priority
+  afgerond: string
+  lijst?: string
+}
+
+interface CompletedRow {
+  title: string
+  priority: Priority
+  completed_at: string
+  list_id: string | null
+}
 
 interface Proposal {
   summary: string
@@ -56,6 +77,14 @@ Regels:
 - Stel een prioriteit voor ("low", "medium" of "high") of null als er geen reden is om die te wijzigen.
 - Maximaal ${MAX_SUBTASKS} subtaken, elk een korte, uitvoerbare actie (begin met een werkwoord).
 - Beweer nooit dat iets al is gedaan, verstuurd of ingepland.
+- De kaart onder "kaart" is altijd het onderwerp van je analyse. Al je voorstellen gaan alleen over die kaart.
+
+Recent afgeronde taken (alleen aanwezig als de gebruiker dit heeft toegestaan, onder "recentAfgerond"):
+- Gebruik ze uitsluitend om werkdruk, terugkerend werk, tempo of realistische planningspatronen te herkennen.
+- Doe er geen voorstellen voor en analyseer ze niet afzonderlijk; noem ze alleen als ze je voorstel voor deze kaart onderbouwen.
+- Maak in "reasoning" duidelijk onderscheid tussen een observatie (begin met "Observatie:", alleen wat letterlijk uit de gegevens volgt, zoals aantallen of data) en een aanname (begin met "Aanname:").
+- Je weet niet hoeveel tijd taken hebben gekost: er is geen tijdregistratie. Beweer daar dus nooit iets over.
+- Ontbreekt "recentAfgerond", ga dan niet uit van eerder werk.
 - Geef alleen geldige JSON terug, zonder Markdown en zonder extra tekst, exact in dit formaat:
 {"summary": string, "suggestedPriority": "low"|"medium"|"high"|null, "suggestedDeadline": "YYYY-MM-DD"|null, "suggestedSubtasks": [{"title": string}], "reasoning": string}`
 
@@ -78,7 +107,7 @@ function validateProposal(raw: unknown, today: string): Proposal | null {
   if (!raw || typeof raw !== 'object') return null
   const data = raw as Record<string, unknown>
   const summary = clean(data.summary, 400)
-  const reasoning = clean(data.reasoning, 600)
+  const reasoning = clean(data.reasoning, 800)
   if (!summary || !reasoning) return null
 
   const priority = data.suggestedPriority
@@ -153,8 +182,14 @@ Deno.serve(async (request) => {
     listTitle = list?.title ?? null
   }
 
+  // Opt-in completion history. Any failure (e.g. migration not run yet) simply means: no history.
+  const { data: settings, error: settingsError } = await supabase.from('profiles')
+    .select('ai_use_completed_history').eq('id', userId).maybeSingle()
+  const useHistory = !settingsError && (settings as { ai_use_completed_history?: unknown } | null)?.ai_use_completed_history === true
+  const recentCompleted = useHistory ? await loadCompletedHistory(supabase, userId, card.id) : []
+
   const today = new Date().toISOString().slice(0, 10)
-  // Only task data goes to Gemini: no email, user id, tokens or other cards.
+  // Only task data goes to Gemini: no email, user id, tokens, descriptions of other cards or profile data.
   const cardForModel = {
     titel: card.title,
     omschrijving: (card.description ?? '').slice(0, MAX_DESCRIPTION_CHARS),
@@ -172,7 +207,7 @@ Deno.serve(async (request) => {
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: [{ role: 'user', parts: [{ text: `Analyseer deze kaart:\n${JSON.stringify(cardForModel)}` }] }],
+        contents: [{ role: 'user', parts: [{ text: `Analyseer deze kaart:\n${JSON.stringify(recentCompleted.length ? { kaart: cardForModel, recentAfgerond: recentCompleted } : { kaart: cardForModel })}` }] }],
         generationConfig: { temperature: 0.3, maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS, responseMimeType: 'application/json', responseSchema },
       }),
       signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
@@ -207,11 +242,48 @@ Deno.serve(async (request) => {
   } catch { proposal = null }
   if (!proposal) return fail(502, 'invalid_ai_response', 'ECHO kreeg een onbruikbaar antwoord. Probeer het opnieuw.')
 
+  // Only the number of history items is exposed, never the history itself.
+  const context = { completedTasks: recentCompleted.length }
+
   // Store as a pending proposal (RLS: insert only for the caller).
   const { data: saved, error: saveError } = await supabase.from('agent_proposals')
-    .insert({ user_id: userId, card_id: card.id, kind: 'card_analysis', summary: proposal.summary, payload: proposal, status: 'pending' })
+    .insert({ user_id: userId, card_id: card.id, kind: 'card_analysis', summary: proposal.summary, payload: { ...proposal, context }, status: 'pending' })
     .select('id').single()
   if (saveError || !saved) return fail(500, 'save_failed', 'Het voorstel kon niet worden opgeslagen.')
 
-  return json(200, { proposalId: saved.id, proposal })
+  return json(200, { proposalId: saved.id, proposal, context })
 })
+
+/**
+ * At most MAX_HISTORY_CARDS cards completed in the last HISTORY_DAYS days, newest first,
+ * reduced to title, priority, completion date and (when known) the current list name.
+ * Runs with the caller's JWT, so RLS limits it to the caller's own cards.
+ */
+async function loadCompletedHistory(supabase: SupabaseClient, userId: string, excludeCardId: string): Promise<CompletedSummary[]> {
+  const since = new Date(Date.now() - HISTORY_DAYS * 24 * 60 * 60 * 1000).toISOString()
+  const { data, error } = await supabase.from('kanban_cards')
+    .select('title, priority, completed_at, list_id')
+    .eq('user_id', userId)
+    .not('completed_at', 'is', null)
+    .gte('completed_at', since)
+    .neq('id', excludeCardId)
+    .order('completed_at', { ascending: false })
+    .limit(MAX_HISTORY_CARDS)
+  if (error || !data) return []
+  const rows = data as CompletedRow[]
+
+  const listIds = [...new Set(rows.map((row) => row.list_id).filter((id): id is string => typeof id === 'string'))]
+  const listTitles = new Map<string, string>()
+  if (listIds.length) {
+    const { data: lists } = await supabase.from('kanban_lists').select('id, title').eq('user_id', userId).in('id', listIds)
+    for (const list of (lists ?? []) as { id: string; title: string }[]) listTitles.set(list.id, clean(list.title, 80))
+  }
+
+  return rows.flatMap((row): CompletedSummary[] => {
+    const titel = clean(row.title, MAX_HISTORY_TITLE_CHARS)
+    if (!titel || typeof row.completed_at !== 'string') return []
+    const prioriteit: Priority = row.priority === 'low' || row.priority === 'high' ? row.priority : 'medium'
+    const lijst = row.list_id ? listTitles.get(row.list_id) : undefined
+    return [{ titel, prioriteit, afgerond: row.completed_at.slice(0, 10), ...(lijst ? { lijst } : {}) }]
+  })
+}

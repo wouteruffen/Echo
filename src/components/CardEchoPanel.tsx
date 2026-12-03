@@ -44,6 +44,7 @@ export default function CardEchoPanel({ card, onCardUpdated }: Props) {
   }
 
   const proposal = analysis?.proposal
+  const usedHistory = analysis?.context?.completedTasks ?? 0
   const has = {
     // Applied suggestions stay listed (with a ✓) even though the card now matches them.
     priority: Boolean(proposal?.suggestedPriority && (applied.priority || proposal.suggestedPriority !== card.priority)),
@@ -134,7 +135,7 @@ export default function CardEchoPanel({ card, onCardUpdated }: Props) {
         </button>
       </div>
 
-      {busy === 'analyze' && <p className="echo-hint">ECHO leest alleen deze kaart en stelt verbeteringen voor. Er wordt niets automatisch aangepast.</p>}
+      {busy === 'analyze' && <p className="echo-hint">ECHO leest deze kaart (en, als je dat in de instellingen hebt aangezet, een korte samenvatting van recent afgeronde taken) en stelt verbeteringen voor. Er wordt niets automatisch aangepast.</p>}
 
       {error && <div className="echo-error" role="alert">
         <span>{error}</span>
@@ -158,6 +159,9 @@ export default function CardEchoPanel({ card, onCardUpdated }: Props) {
         </div>}
 
         <p className="echo-reasoning"><strong>Waarom:</strong> {proposal.reasoning}</p>
+        <p className="echo-context">Gebruikte context: {usedHistory > 0
+          ? `huidige kaart + ${usedHistory} recent ${usedHistory === 1 ? 'afgeronde taak' : 'afgeronde taken'}`
+          : 'alleen huidige kaart'}</p>
 
         <footer className="echo-actions">
           {has.priority && <button type="button" onClick={() => { void run('priority') }} disabled={busy !== null || applied.priority}>{applied.priority ? '✓ Prioriteit toegepast' : 'Prioriteit toepassen'}</button>}

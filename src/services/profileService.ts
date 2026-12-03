@@ -31,6 +31,22 @@ export async function saveProfile(userId: string, changes: { username: string | 
   return data as Profile
 }
 
+/** "Gebruik afgeronde taken als AI-context". OFF unless the user explicitly turned it on. */
+export async function getAiHistorySetting(userId: string): Promise<boolean> {
+  const { data, error } = await client().from('profiles').select('ai_use_completed_history').eq('id', userId).maybeSingle()
+  if (error) throw error
+  return (data as { ai_use_completed_history: boolean } | null)?.ai_use_completed_history ?? false
+}
+
+/** Stores the setting on the user's own profile row (RLS: only auth.uid() = id). Other profile fields are left untouched. */
+export async function setAiHistorySetting(userId: string, enabled: boolean): Promise<boolean> {
+  const { data, error } = await client().from('profiles')
+    .upsert({ id: userId, ai_use_completed_history: enabled, updated_at: new Date().toISOString() })
+    .select('ai_use_completed_history').single()
+  if (error) throw error
+  return (data as { ai_use_completed_history: boolean }).ai_use_completed_history
+}
+
 /** Uploads an avatar into the user's own folder and returns its public URL. */
 export async function uploadAvatar(userId: string, file: File): Promise<string> {
   if (!AVATAR_TYPES.includes(file.type)) throw new Error('Kies een PNG-, JPG-, WebP- of GIF-afbeelding.')
