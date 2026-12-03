@@ -45,8 +45,9 @@ export default function CardEchoPanel({ card, onCardUpdated }: Props) {
 
   const proposal = analysis?.proposal
   const has = {
-    priority: Boolean(proposal?.suggestedPriority && proposal.suggestedPriority !== card.priority),
-    deadline: Boolean(proposal?.suggestedDeadline),
+    // Applied suggestions stay listed (with a ✓) even though the card now matches them.
+    priority: Boolean(proposal?.suggestedPriority && (applied.priority || proposal.suggestedPriority !== card.priority)),
+    deadline: Boolean(proposal?.suggestedDeadline && (applied.deadline || proposal.suggestedDeadline !== card.due_at?.slice(0, 10))),
     subtasks: Boolean(proposal?.suggestedSubtasks.length),
   }
   const remaining = (Object.keys(has) as (keyof Applied)[]).filter((key) => has[key] && !applied[key])
@@ -146,9 +147,9 @@ export default function CardEchoPanel({ card, onCardUpdated }: Props) {
 
         <dl className="echo-facts">
           <div><dt>Prioriteit</dt><dd>{proposal.suggestedPriority
-            ? <span className={`kanban-priority kanban-priority--${proposal.suggestedPriority}`}>{priorityLabels[proposal.suggestedPriority]}{proposal.suggestedPriority === card.priority && ' (ongewijzigd)'}</span>
+            ? <span className={`kanban-priority kanban-priority--${proposal.suggestedPriority}`}>{priorityLabels[proposal.suggestedPriority]}{!has.priority && ' (ongewijzigd)'}</span>
             : <span className="echo-none">Geen voorstel</span>}</dd></div>
-          <div><dt>Deadline</dt><dd>{proposal.suggestedDeadline ? formatDate(proposal.suggestedDeadline) : <span className="echo-none">Geen voorstel</span>}</dd></div>
+          <div><dt>Deadline</dt><dd>{proposal.suggestedDeadline ? <>{formatDate(proposal.suggestedDeadline)}{!has.deadline && ' (ongewijzigd)'}</> : <span className="echo-none">Geen voorstel</span>}</dd></div>
         </dl>
 
         {proposal.suggestedSubtasks.length > 0 && <div className="echo-subtasks">

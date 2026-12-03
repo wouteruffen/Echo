@@ -48,3 +48,11 @@ npx supabase functions deploy analyze-card --project-ref fnkhqshclojwimelogyq
 
 JWT verification stays enabled (the default), so only signed-in users can call the function.
 Logs: Dashboard → Edge Functions → analyze-card → Logs. The function never logs the API key or card content.
+
+Troubleshooting:
+
+- `ai_config` error: Gemini rejected the key or model. Check `GEMINI_API_KEY` and that `GEMINI_MODEL`
+  is still listed with a free tier at https://ai.google.dev/gemini-api/docs/pricing.
+- `401 Invalid JWT` from the gateway before the function runs (can happen on projects that use the new
+  JWT signing keys): redeploy with `--no-verify-jwt`. The function still verifies the user itself via
+  `auth.getUser()`, so unauthenticated calls stay rejected.

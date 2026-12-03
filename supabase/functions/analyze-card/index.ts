@@ -9,9 +9,17 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
 
-/** Gemini model used for card analysis (available on the Gemini API free tier). */
-const GEMINI_MODEL = 'gemini-2.5-flash'
+/**
+ * Gemini model used for card analysis. Must be a model with a free tier in the Gemini API.
+ * (gemini-2.5-flash shuts down on 2026-12-01; gemini-3.5-flash-lite is its listed replacement.)
+ */
+const GEMINI_MODEL = 'gemini-3.5-flash-lite'
 const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`
+/** Room for the model's internal reasoning tokens plus the short JSON answer. */
+const GEMINI_MAX_OUTPUT_TOKENS = 4096
+const GEMINI_TIMEOUT_MS = 25_000
+/** Long descriptions are cut off before they are sent to Gemini. */
+const MAX_DESCRIPTION_CHARS = 4000
 const MAX_SUBTASKS = 5
 /** Simple abuse guard: maximum analyses per user per minute. */
 const MAX_ANALYSES_PER_MINUTE = 5
@@ -124,7 +132,7 @@ Deno.serve(async (request) => {
     const body: unknown = await request.json()
     if (body && typeof body === 'object' && typeof (body as Record<string, unknown>).cardId === 'string') cardId = (body as Record<string, string>).cardId
   } catch { /* handled below */ }
-  if (!/^[0-9a-f-]{36}$/i.test(cardId)) return fail(400, 'invalid_request', 'Ongeldige kaart.')
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cardId)) return fail(400, 'invalid_request', 'Ongeldige kaart.')
 
   // Abuse guard based on the user's own recent proposals.
   const since = new Date(Date.now() - 60_000).toISOString()
@@ -149,7 +157,7 @@ Deno.serve(async (request) => {
   // Only task data goes to Gemini: no email, user id, tokens or other cards.
   const cardForModel = {
     titel: card.title,
-    omschrijving: card.description ?? '',
+    omschrijving: (card.description ?? '').slice(0, MAX_DESCRIPTION_CHARS),
     prioriteit: card.priority,
     deadline: card.due_at ? String(card.due_at).slice(0, 10) : null,
     lijst: listTitle,
@@ -165,23 +173,35 @@ Deno.serve(async (request) => {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
         contents: [{ role: 'user', parts: [{ text: `Analyseer deze kaart:\n${JSON.stringify(cardForModel)}` }] }],
-        generationConfig: { temperature: 0.3, maxOutputTokens: 1024, responseMimeType: 'application/json', responseSchema },
+        generationConfig: { temperature: 0.3, maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS, responseMimeType: 'application/json', responseSchema },
       }),
+      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
     })
-  } catch {
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'TimeoutError') return fail(504, 'ai_timeout', 'ECHO deed er te lang over. Probeer het opnieuw.')
     return fail(502, 'ai_unreachable', 'ECHO kon de AI-dienst niet bereiken. Probeer het later opnieuw.')
   }
 
   if (geminiResponse.status === 429) return fail(429, 'ai_rate_limited', 'De AI-dienst is even overbelast (limiet bereikt). Probeer het over een minuut opnieuw.')
   if (!geminiResponse.ok) {
+    // Only the status is logged: the error body could echo request details.
     console.error('analyze-card: Gemini request failed with status', geminiResponse.status)
+    if (geminiResponse.status === 400 || geminiResponse.status === 403 || geminiResponse.status === 404) {
+      return fail(502, 'ai_config', 'De AI-dienst weigerde het verzoek (sleutel of model). Neem contact op met de beheerder.')
+    }
     return fail(502, 'ai_error', 'De AI-dienst gaf een fout. Probeer het later opnieuw.')
   }
 
   let proposal: Proposal | null = null
   try {
-    const result = await geminiResponse.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
-    const text = result.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('') ?? ''
+    const result = await geminiResponse.json() as { candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[] }
+    const candidate = result.candidates?.[0]
+    // A cut-off (MAX_TOKENS) or blocked (SAFETY, ...) answer is never partially used.
+    if (candidate?.finishReason && candidate.finishReason !== 'STOP') {
+      console.error('analyze-card: Gemini finished with reason', candidate.finishReason)
+      return fail(502, 'invalid_ai_response', 'ECHO kreeg een onvolledig antwoord. Probeer het opnieuw.')
+    }
+    const text = candidate?.content?.parts?.filter((part) => !part.thought).map((part) => part.text ?? '').join('') ?? ''
     const stripped = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim()
     proposal = validateProposal(JSON.parse(stripped), today)
   } catch { proposal = null }
