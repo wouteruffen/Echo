@@ -9,6 +9,9 @@
 // - Completed-card history is only used when the user enabled profiles.ai_use_completed_history.
 //   It is fetched here, server-side and under RLS; nothing the client sends besides cardId is trusted.
 //   Gemini only receives a compact summary (title, priority, completion date, list name), never descriptions.
+// - Attachments (screenshots) are NEVER sent unless the client lists their ids in attachmentIds,
+//   which only happens when the user ticks "Meesturen met ECHO-analyse". They are looked up under RLS,
+//   must belong to this card and user, and are downloaded with the caller's JWT (Storage policies apply).
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.49.4'
 
@@ -30,6 +33,12 @@ const HISTORY_DAYS = 30
 const MAX_HISTORY_TITLE_CHARS = 120
 /** Simple abuse guard: maximum analyses per user per minute. */
 const MAX_ANALYSES_PER_MINUTE = 5
+/** Opt-in screenshots per analysis, and their total size. */
+const MAX_ATTACHMENTS = 3
+const MAX_ATTACHMENT_TOTAL_BYTES = 8 * 1024 * 1024
+const ATTACHMENT_BUCKET = 'card-attachments'
+const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -85,6 +94,7 @@ Recent afgeronde taken (alleen aanwezig als de gebruiker dit heeft toegestaan, o
 - Maak in "reasoning" duidelijk onderscheid tussen een observatie (begin met "Observatie:", alleen wat letterlijk uit de gegevens volgt, zoals aantallen of data) en een aanname (begin met "Aanname:").
 - Je weet niet hoeveel tijd taken hebben gekost: er is geen tijdregistratie. Beweer daar dus nooit iets over.
 - Ontbreekt "recentAfgerond", ga dan niet uit van eerder werk.
+- Bijgevoegde afbeeldingen (alleen als de gebruiker die expliciet meestuurt) zijn screenshots bij deze kaart. Gebruik ze alleen als context voor deze kaart en neem geen persoonlijke gegevens die erop staan over.
 - Geef alleen geldige JSON terug, zonder Markdown en zonder extra tekst, exact in dit formaat:
 {"summary": string, "suggestedPriority": "low"|"medium"|"high"|null, "suggestedDeadline": "YYYY-MM-DD"|null, "suggestedSubtasks": [{"title": string}], "reasoning": string}`
 
@@ -157,11 +167,18 @@ Deno.serve(async (request) => {
   const userId = userData.user.id
 
   let cardId = ''
+  let attachmentIds: string[] = []
   try {
     const body: unknown = await request.json()
-    if (body && typeof body === 'object' && typeof (body as Record<string, unknown>).cardId === 'string') cardId = (body as Record<string, string>).cardId
+    if (body && typeof body === 'object') {
+      const record = body as Record<string, unknown>
+      if (typeof record.cardId === 'string') cardId = record.cardId
+      if (Array.isArray(record.attachmentIds)) attachmentIds = [...new Set(record.attachmentIds.filter((id): id is string => typeof id === 'string'))]
+    }
   } catch { /* handled below */ }
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cardId)) return fail(400, 'invalid_request', 'Ongeldige kaart.')
+  if (!UUID_RE.test(cardId)) return fail(400, 'invalid_request', 'Ongeldige kaart.')
+  if (attachmentIds.length > MAX_ATTACHMENTS) return fail(400, 'too_many_attachments', `Je kunt maximaal ${MAX_ATTACHMENTS} bijlagen meesturen.`)
+  if (attachmentIds.some((id) => !UUID_RE.test(id))) return fail(400, 'invalid_request', 'Ongeldige bijlage.')
 
   // Abuse guard based on the user's own recent proposals.
   const since = new Date(Date.now() - 60_000).toISOString()
@@ -188,6 +205,14 @@ Deno.serve(async (request) => {
   const useHistory = !settingsError && (settings as { ai_use_completed_history?: unknown } | null)?.ai_use_completed_history === true
   const recentCompleted = useHistory ? await loadCompletedHistory(supabase, userId, card.id) : []
 
+  // Opt-in attachments only. Any mismatch (other card, other user, missing) is an error, never silently skipped.
+  let imageParts: { inlineData: { mimeType: string; data: string } }[] = []
+  if (attachmentIds.length) {
+    const loaded = await loadAttachments(supabase, userId, card.id, attachmentIds)
+    if ('error' in loaded) return fail(loaded.status, loaded.code, loaded.error)
+    imageParts = loaded.parts
+  }
+
   const today = new Date().toISOString().slice(0, 10)
   // Only task data goes to Gemini: no email, user id, tokens, descriptions of other cards or profile data.
   const cardForModel = {
@@ -207,7 +232,7 @@ Deno.serve(async (request) => {
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: [{ role: 'user', parts: [{ text: `Analyseer deze kaart:\n${JSON.stringify(recentCompleted.length ? { kaart: cardForModel, recentAfgerond: recentCompleted } : { kaart: cardForModel })}` }] }],
+        contents: [{ role: 'user', parts: [{ text: `Analyseer deze kaart:\n${JSON.stringify(recentCompleted.length ? { kaart: cardForModel, recentAfgerond: recentCompleted } : { kaart: cardForModel })}` }, ...imageParts] }],
         generationConfig: { temperature: 0.3, maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS, responseMimeType: 'application/json', responseSchema },
       }),
       signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
@@ -243,7 +268,7 @@ Deno.serve(async (request) => {
   if (!proposal) return fail(502, 'invalid_ai_response', 'ECHO kreeg een onbruikbaar antwoord. Probeer het opnieuw.')
 
   // Only the number of history items is exposed, never the history itself.
-  const context = { completedTasks: recentCompleted.length }
+  const context = { completedTasks: recentCompleted.length, attachments: imageParts.length }
 
   // Store as a pending proposal (RLS: insert only for the caller).
   const { data: saved, error: saveError } = await supabase.from('agent_proposals')
@@ -286,4 +311,34 @@ async function loadCompletedHistory(supabase: SupabaseClient, userId: string, ex
     const lijst = row.list_id ? listTitles.get(row.list_id) : undefined
     return [{ titel, prioriteit, afgerond: row.completed_at.slice(0, 10), ...(lijst ? { lijst } : {}) }]
   })
+}
+
+type LoadedAttachments = { parts: { inlineData: { mimeType: string; data: string } }[] } | { status: number; code: string; error: string }
+
+/** Loads the explicitly chosen screenshots of this card. Runs under the caller's JWT (RLS + Storage policies). */
+async function loadAttachments(supabase: SupabaseClient, userId: string, cardId: string, ids: string[]): Promise<LoadedAttachments> {
+  const { data, error } = await supabase.from('card_attachments')
+    .select('id, storage_path, mime_type, size_bytes')
+    .eq('user_id', userId).eq('card_id', cardId).in('id', ids)
+  if (error) return { status: 500, code: 'attachment_lookup_failed', error: 'De bijlagen konden niet worden geladen.' }
+  const rows = (data ?? []) as { id: string; storage_path: string; mime_type: string; size_bytes: number }[]
+  if (rows.length !== ids.length) return { status: 404, code: 'attachment_not_found', error: 'Een bijlage bestaat niet (meer) of hoort niet bij deze kaart.' }
+  if (rows.reduce((sum, row) => sum + row.size_bytes, 0) > MAX_ATTACHMENT_TOTAL_BYTES) return { status: 413, code: 'attachments_too_large', error: 'De gekozen bijlagen zijn samen te groot om mee te sturen.' }
+
+  const parts: { inlineData: { mimeType: string; data: string } }[] = []
+  for (const row of rows) {
+    if (!ALLOWED_IMAGE_TYPES.includes(row.mime_type) || !row.storage_path.startsWith(`${userId}/${cardId}/`)) {
+      return { status: 400, code: 'invalid_attachment', error: 'Deze bijlage kan niet worden meegestuurd.' }
+    }
+    const { data: blob, error: downloadError } = await supabase.storage.from(ATTACHMENT_BUCKET).download(row.storage_path)
+    if (downloadError || !blob) return { status: 500, code: 'attachment_download_failed', error: 'Een bijlage kon niet worden gelezen.' }
+    parts.push({ inlineData: { mimeType: row.mime_type, data: toBase64(new Uint8Array(await blob.arrayBuffer())) } })
+  }
+  return { parts }
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(binary)
 }

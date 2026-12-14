@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase'
+import { deleteCardAttachmentFiles } from './attachmentService'
 import type { KanbanCard, KanbanList, KanbanPriority, KanbanStatus, ListColor } from '../types/kanban'
 
 // '*' keeps older databases (without the optional `color` column) working.
@@ -105,6 +106,8 @@ export async function reorderLists(orderedIds: string[]): Promise<void> {
 }
 
 export async function deleteCard(id: string): Promise<void> {
+  // Storage files are not removed by the database cascade, so clean them up first (best effort).
+  await deleteCardAttachmentFiles(id).catch(() => undefined)
   const { error } = await client().from('kanban_cards').delete().eq('id', id)
   if (error) throw error
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { KanbanCard, KanbanPriority } from '../types/kanban'
 import { addSubtasks, analyzeCard, listSubtasks, resolveProposal, setSubtaskCompleted, updateCardFields, type CardAnalysis, type KanbanSubtask } from '../services/echoAgentService'
 import ConfirmDialog from './ConfirmDialog'
+import CardAttachments from './CardAttachments'
 
 const priorityLabels: Record<KanbanPriority, string> = { high: 'Hoog', medium: 'Normaal', low: 'Laag' }
 const formatDate = (value: string) => new Intl.DateTimeFormat('nl-NL', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${value}T12:00:00`))
@@ -25,6 +26,8 @@ export default function CardEchoPanel({ card, onCardUpdated }: Props) {
   const [busy, setBusy] = useState<Busy>(null)
   const [error, setError] = useState<string | null>(null)
   const [confirmAll, setConfirmAll] = useState(false)
+  // Opt-in per attachment; empty by default so screenshots never reach Gemini unless chosen.
+  const [includedAttachments, setIncludedAttachments] = useState<string[]>([])
   const cancelConfirm = useCallback(() => setConfirmAll(false), [])
 
   useEffect(() => {
@@ -38,13 +41,14 @@ export default function CardEchoPanel({ card, onCardUpdated }: Props) {
   async function analyze() {
     setBusy('analyze'); setError(null); setAnalysis(null)
     setApplied({ priority: false, deadline: false, subtasks: false })
-    try { setAnalysis(await analyzeCard(card.id)) }
+    try { setAnalysis(await analyzeCard(card.id, includedAttachments)) }
     catch (e) { setError(message(e, 'De analyse is mislukt.')) }
     finally { setBusy(null) }
   }
 
   const proposal = analysis?.proposal
   const usedHistory = analysis?.context?.completedTasks ?? 0
+  const usedAttachments = analysis?.context?.attachments ?? 0
   const has = {
     // Applied suggestions stay listed (with a ✓) even though the card now matches them.
     priority: Boolean(proposal?.suggestedPriority && (applied.priority || proposal.suggestedPriority !== card.priority)),
@@ -127,6 +131,8 @@ export default function CardEchoPanel({ card, onCardUpdated }: Props) {
       {subtaskError && <p className="kanban-state kanban-state--error" role="alert">{subtaskError}</p>}
     </section>}
 
+    <CardAttachments cardId={card.id} includedIds={includedAttachments} onIncludedChange={setIncludedAttachments} />
+
     <section className="card-section echo-section" aria-live="polite">
       <div className="echo-section-head">
         <h3><span aria-hidden="true">◈</span> ECHO</h3>
@@ -135,6 +141,7 @@ export default function CardEchoPanel({ card, onCardUpdated }: Props) {
         </button>
       </div>
 
+      {includedAttachments.length > 0 && busy !== 'analyze' && <p className="echo-hint">{includedAttachments.length === 1 ? '1 bijlage wordt' : `${includedAttachments.length} bijlagen worden`} meegestuurd naar ECHO (Gemini) bij de analyse.</p>}
       {busy === 'analyze' && <p className="echo-hint">ECHO leest deze kaart (en, als je dat in de instellingen hebt aangezet, een korte samenvatting van recent afgeronde taken) en stelt verbeteringen voor. Er wordt niets automatisch aangepast.</p>}
 
       {error && <div className="echo-error" role="alert">
@@ -161,7 +168,7 @@ export default function CardEchoPanel({ card, onCardUpdated }: Props) {
         <p className="echo-reasoning"><strong>Waarom:</strong> {proposal.reasoning}</p>
         <p className="echo-context">Gebruikte context: {usedHistory > 0
           ? `huidige kaart + ${usedHistory} recent ${usedHistory === 1 ? 'afgeronde taak' : 'afgeronde taken'}`
-          : 'alleen huidige kaart'}</p>
+          : 'alleen huidige kaart'}{usedAttachments > 0 && ` + ${usedAttachments} ${usedAttachments === 1 ? 'bijlage' : 'bijlagen'}`}</p>
 
         <footer className="echo-actions">
           {has.priority && <button type="button" onClick={() => { void run('priority') }} disabled={busy !== null || applied.priority}>{applied.priority ? '✓ Prioriteit toegepast' : 'Prioriteit toepassen'}</button>}

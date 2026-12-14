@@ -14,6 +14,8 @@ export interface CardProposal {
 export interface AnalysisContext {
   /** Number of recently completed cards included as a compact summary (0 when the setting is off). */
   completedTasks: number
+  /** Number of attachments the user explicitly chose to include (missing on older function versions). */
+  attachments?: number
 }
 
 export interface CardAnalysis {
@@ -40,9 +42,13 @@ function client() {
   return supabase
 }
 
-/** Asks the analyze-card Edge Function for a proposal. Only the card id is sent. */
-export async function analyzeCard(cardId: string): Promise<CardAnalysis> {
-  const { data, error } = await client().functions.invoke<CardAnalysis>('analyze-card', { body: { cardId } })
+/**
+ * Asks the analyze-card Edge Function for a proposal. Only ids are sent.
+ * Attachments are only included when the user explicitly ticked them (default: none).
+ */
+export async function analyzeCard(cardId: string, attachmentIds: string[] = []): Promise<CardAnalysis> {
+  const body = attachmentIds.length ? { cardId, attachmentIds } : { cardId }
+  const { data, error } = await client().functions.invoke<CardAnalysis>('analyze-card', { body })
   if (error) {
     if (error instanceof FunctionsHttpError) {
       // The function returns { error: { message } } with a Dutch, safe message.
