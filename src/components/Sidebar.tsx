@@ -4,17 +4,20 @@ import type { Session } from '@supabase/supabase-js'
 import type { Theme } from '../hooks/useTheme'
 import AccountMenu from './AccountMenu'
 import { translations, type Lang } from '../i18n/translations'
+import { displaySettingsStrings } from '../i18n/displaySettings'
 
 interface SidebarProps {
   theme: Theme
   onToggleTheme: () => void
   lang: Lang
   onSetLang: (l: Lang) => void
-  onOpenSettings: () => void
+  onOpenSettings: (anchor: HTMLElement) => void
+  /** Whether the settings menu is currently open (for aria-expanded). */
+  settingsOpen?: boolean
   session: Session | null
 }
 
-export default function Sidebar({ theme, onToggleTheme, lang, onSetLang, onOpenSettings, session }: SidebarProps) {
+export default function Sidebar({ theme, onToggleTheme, lang, onSetLang, onOpenSettings, settingsOpen = false, session }: SidebarProps) {
   const isDark = theme === 'dark'
   const tr = translations[lang]
   const navigate = useNavigate()
@@ -23,6 +26,8 @@ export default function Sidebar({ theme, onToggleTheme, lang, onSetLang, onOpenS
   const isHome = location.pathname === '/'
   const isVoicePlayground = location.pathname === '/voice-playground'
   const isBoard = location.pathname === '/board'
+  const isSettings = location.pathname.startsWith('/settings')
+  const menuText = displaySettingsStrings[lang].menu
 
   return (
     <motion.nav
@@ -113,7 +118,15 @@ export default function Sidebar({ theme, onToggleTheme, lang, onSetLang, onOpenS
         </button>
       </div>
 
-      <button className="sidebar-settings" type="button" aria-label="Instellingen openen" title="Instellingen" onClick={onOpenSettings}>
+      <button
+        className={`sidebar-settings${isSettings ? ' sidebar-settings--active' : ''}`}
+        type="button"
+        aria-label={menuText.open}
+        title={menuText.title}
+        aria-haspopup="menu"
+        aria-expanded={settingsOpen}
+        onClick={(event) => onOpenSettings(event.currentTarget)}
+      >
         <span aria-hidden="true">⚙</span>
       </button>
 

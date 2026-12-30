@@ -10,11 +10,13 @@ export function KanbanCardFace({ card }: { card: KanbanCard }) {
   const due = readDate(card.due_at)
   return (
     <>
-      <div className="trello-card-heading">
-        <strong>{card.title}</strong>
-        <span className={`kanban-priority kanban-priority--${card.priority}`}>{priorityLabels[card.priority]}</span>
+      <div className="kanban-card-content">
+        <div className="kanban-card-title">{card.title}</div>
+        <div className="kanban-card-priority-row">
+          <span className={`kanban-priority kanban-priority--${card.priority}`}>{priorityLabels[card.priority]}</span>
+        </div>
+        {card.description && <div className="kanban-card-context">{card.description}</div>}
       </div>
-      {card.description && <p>{card.description}</p>}
       {due && (
         <footer>
           <span className="kanban-due-date">◷ {due}</span>

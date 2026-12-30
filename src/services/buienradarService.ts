@@ -40,6 +40,17 @@ export interface FiveDayForecastEntry {
   sunChance: number
   weatherdescription: string
   iconurl: string
+  windDirection?: string
+  wind?: number          // Beaufort
+  mmRainMin?: number
+  mmRainMax?: number
+}
+
+// Text-only outlook for a date range (no per-day figures).
+export interface OutlookEntry {
+  startdate: string
+  enddate: string
+  forecast: string
 }
 
 export interface BuienradarResponse {
@@ -48,6 +59,8 @@ export interface BuienradarResponse {
   }
   forecast: {
     fivedayforecast: FiveDayForecastEntry[]
+    shortterm?: OutlookEntry
+    longterm?: OutlookEntry
   }
 }
 
@@ -67,6 +80,17 @@ export interface DayWeather {
   humidity: number | null
   windSpeed: number | null
   windDirection: string | null
+  // Forecast-level fields (from the five-day forecast, when supplied)
+  forecastWindBft?: number | null
+  forecastWindDirection?: string | null
+  rainMmMin?: number | null
+  rainMmMax?: number | null
+}
+
+export interface WeatherOutlook {
+  startKey: string     // YYYY-MM-DD
+  endKey: string       // YYYY-MM-DD
+  text: string
 }
 
 export interface WeatherData {
@@ -74,6 +98,7 @@ export interface WeatherData {
   lastUpdated: string
   isLive: boolean
   days: DayWeather[]   // [0] = today, [1..4] = upcoming
+  outlook?: WeatherOutlook | null   // Buienradar long-term text outlook, no daily figures
 }
 
 // ── Constants ─────────────────────────────────────────────────
@@ -83,33 +108,53 @@ const FEED_URL = 'https://data.buienradar.nl/2.0/feed/json'
 const GRONINGEN_LAT = 53.2194
 const GRONINGEN_LON = 6.5665
 
+// Buienradar icon letters → icon code. Follows the condition table used by
+// the Home Assistant buienradar integration; b, c, f and q were checked
+// against the feed's own descriptions ("Zwaar bewolkt" = c,
+// "Zwaar bewolkt en regen" = q, etc.). Unknown letters fall back to overcast.
 const ICON_MAP: Record<string, WeatherIconCode> = {
   a: 'sunny',
-  b: 'mostly-sunny',
-  c: 'partly-cloudy',
-  d: 'mostly-cloudy',
-  e: 'overcast',
-  f: 'drizzle',
-  g: 'rain',
-  h: 'thunderstorm',
-  i: 'snow',
-  j: 'snow',
-  m: 'rain',
+  b: 'partly-cloudy',
+  j: 'partly-cloudy',
+  o: 'partly-cloudy',
+  r: 'partly-cloudy',
+  c: 'overcast',
+  p: 'overcast',
+  d: 'fog',
   n: 'fog',
-  q: 'thunderstorm',
-  r: 'drizzle',
-  s: 'snow',
+  f: 'drizzle',
+  h: 'drizzle',
+  k: 'drizzle',
+  m: 'drizzle',
+  l: 'rain',
+  q: 'rain',
+  g: 'thunderstorm',
+  s: 'thunderstorm',
+  i: 'snow',
   t: 'snow',
-  u: 'partly-cloudy',
-  v: 'sunny',
-  w: 'mostly-sunny',
+  u: 'snow',
+  v: 'snow',
+  w: 'snow',
 }
 
 // ── Helpers ───────────────────────────────────────────────────
 
 function iconFromUrl(url: string): WeatherIconCode {
-  const match = url.match(/\/([a-zA-Z])\.png$/)
-  return match ? (ICON_MAP[match[1].toLowerCase()] ?? 'overcast') : 'overcast'
+  // Night icons double the letter (e.g. "aa.png"); the first letter carries the condition.
+  const match = url.match(/\/([a-zA-Z]{1,2})\.png$/)
+  return match ? (ICON_MAP[match[1][0].toLowerCase()] ?? 'overcast') : 'overcast'
+}
+
+/** Local calendar date key (YYYY-MM-DD) from a Buienradar date-time string. */
+export function dateKeyFromIso(iso: string): string {
+  const m = iso.match(/^(\d{4}-\d{2}-\d{2})/)
+  if (m && !/[zZ]|[+-]\d{2}:?\d{2}$/.test(iso)) return m[1]
+  const d = new Date(iso)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function numOrNull(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null
 }
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -142,6 +187,9 @@ function futureDateIso(daysFromNow: number): string {
 }
 
 // ── Fallback (offline / fetch error) ─────────────────────────
+// Placeholder values, NOT real weather. The WeatherCard no longer displays
+// these; it shows an explicit "unavailable" state instead. Still exported for
+// existing non-UI consumers.
 
 export const FALLBACK_WEATHER: WeatherData = {
   stationName: 'Groningen',
@@ -213,6 +261,10 @@ export async function fetchWeatherData(): Promise<WeatherData> {
     humidity:        station.humidity ?? null,
     windSpeed:       station.windspeed != null ? Math.round(station.windspeed * 10) / 10 : null,
     windDirection:   station.winddirection ?? null,
+    forecastWindBft:       numOrNull(todayFc.wind),
+    forecastWindDirection: todayFc.windDirection ? todayFc.windDirection.toUpperCase() : null,
+    rainMmMin:             numOrNull(todayFc.mmRainMin),
+    rainMmMax:             numOrNull(todayFc.mmRainMax),
   }
 
   const forecastDays: DayWeather[] = fcArr.slice(1, 5).map(d => ({
@@ -229,12 +281,23 @@ export async function fetchWeatherData(): Promise<WeatherData> {
     humidity:        null,
     windSpeed:       null,
     windDirection:   null,
+    forecastWindBft:       numOrNull(d.wind),
+    forecastWindDirection: d.windDirection ? d.windDirection.toUpperCase() : null,
+    rainMmMin:             numOrNull(d.mmRainMin),
+    rainMmMax:             numOrNull(d.mmRainMax),
   }))
+
+  const lt = data.forecast.longterm
+  const outlook: WeatherOutlook | null =
+    lt && lt.startdate && lt.enddate && lt.forecast?.trim()
+      ? { startKey: dateKeyFromIso(lt.startdate), endKey: dateKeyFromIso(lt.enddate), text: lt.forecast.trim() }
+      : null
 
   return {
     stationName: station.stationname.replace('Meetstation ', ''),
     lastUpdated: formatUpdateTime(station.timestamp),
     isLive: true,
     days: [today, ...forecastDays],
+    outlook,
   }
 }

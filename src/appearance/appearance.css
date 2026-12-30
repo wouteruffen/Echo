@@ -1,0 +1,277 @@
+/* ══ Appearance layer (Settings → Weergave-instellingen) ═══════════════════
+   Applies the user's appearance tokens across ECHO. The tokens themselves are written by
+   src/appearance/tokens.ts into a <style data-echo-appearance> element (and into each preview
+   document). Every rule here is scoped to :root[data-appearance] so it only takes effect once
+   the appearance system is active, and so it outranks the older per-page rules in App.css.
+   Colour tokens: --bg, --surface-*, --kb-*, --text-*, --ap-heading, --icon-color, --accent*,
+   --border*, --ap-btn-*, --ap-divider. Size tokens: --ap-fs-*, --ap-fw-*, --ap-lh, --ap-icon-*,
+   --ap-border-w, --radius*, --ap-pad*, --ap-gap-*. */
+
+/* ── Base ── */
+:root[data-appearance] { background: var(--bg); color: var(--text-primary); }
+
+:root[data-appearance] .shell {
+  font-size: var(--ap-fs-body);
+  font-weight: var(--ap-fw-text);
+  line-height: var(--ap-lh);
+  color: var(--text-primary);
+}
+
+:root[data-appearance] .main:has(> .dashboard-home) { background: var(--ap-dashboard-bg); }
+
+/* ── Sidebar & navigation ── */
+:root[data-appearance] .sidebar {
+  background: var(--ap-sidebar-bg);
+  border-right: var(--ap-border-w) solid var(--border);
+  backdrop-filter: none;
+}
+:root[data-appearance] .sidebar-logo,
+:root[data-appearance] .sidebar-echo-status { border-color: var(--border); }
+:root[data-appearance] .logo-text,
+:root[data-appearance] .echo-status-label { color: var(--text-secondary); }
+
+:root[data-appearance] .nav-item { color: var(--text-secondary); }
+:root[data-appearance] .nav-item:hover { color: var(--text-primary); background: var(--surface-hover); }
+:root[data-appearance] .nav-item.active { color: var(--text-primary); }
+:root[data-appearance] .nav-indicator { background: var(--accent-soft); border-color: var(--accent-border); }
+:root[data-appearance] .nav-icon {
+  font-size: var(--ap-icon-sidebar);
+  color: var(--icon-color);
+  -webkit-text-stroke: var(--ap-glyph-stroke) currentColor;
+}
+:root[data-appearance] .nav-item.active .nav-icon { color: var(--accent-strong); }
+:root[data-appearance] .nav-label { font-size: max(9px, calc(var(--ap-fs-secondary) * 0.78)); font-weight: 600; }
+
+:root[data-appearance] .theme-toggle { color: var(--text-secondary); border: var(--ap-border-w) solid var(--border); }
+:root[data-appearance] .theme-toggle:hover { color: var(--text-primary); background: var(--surface-hover); border-color: var(--border-bright); }
+:root[data-appearance] .theme-toggle-icon {
+  font-size: calc(var(--ap-icon-sidebar) * 0.82);
+  color: var(--icon-color);
+  -webkit-text-stroke: var(--ap-glyph-stroke) currentColor;
+}
+:root[data-appearance] .theme-toggle-label { font-size: max(9px, calc(var(--ap-fs-secondary) * 0.75)); font-weight: 600; }
+
+:root[data-appearance] .lang-switcher { border-color: var(--border); }
+:root[data-appearance] .lang-seg { color: var(--text-secondary); font-size: max(9px, calc(var(--ap-fs-secondary) * 0.8)); }
+:root[data-appearance] .lang-seg:hover:not(.lang-seg--active) { color: var(--text-primary); background: var(--surface-hover); }
+:root[data-appearance] .lang-seg--active { color: var(--accent-strong); background: var(--accent-soft); }
+
+:root[data-appearance] .sidebar-settings {
+  width: calc(var(--ap-icon-sidebar) + 22px);
+  height: calc(var(--ap-icon-sidebar) + 22px);
+  color: var(--icon-color);
+  font-size: calc(var(--ap-icon-sidebar) * 1.1);
+  -webkit-text-stroke: var(--ap-glyph-stroke) currentColor;
+}
+:root[data-appearance] .sidebar-settings:hover { color: var(--text-primary); background: var(--surface-hover); border-color: var(--border); }
+:root[data-appearance] .sidebar-settings[aria-expanded="true"],
+:root[data-appearance] .sidebar-settings--active {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+/* ── Cards (Dashboard widgets and any other .card) ── */
+:root[data-appearance] .card {
+  padding: var(--ap-pad);
+  background: var(--surface-raised);
+  border: var(--ap-border-w) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-raised);
+}
+:root[data-appearance] .card:hover { border-color: var(--border-bright); }
+:root[data-appearance] .card-label {
+  font-size: var(--ap-fs-heading);
+  font-weight: var(--ap-fw-heading);
+  color: var(--ap-heading);
+}
+:root[data-appearance] .card-tag {
+  font-size: calc(var(--ap-fs-secondary) * 0.92);
+  border-width: var(--ap-border-w);
+}
+
+/* ── Dashboard layout ── */
+:root[data-appearance] .dashboard-home {
+  --icon-well: var(--ap-icon-well);
+  gap: calc(var(--ap-gap-widgets) + 8px);
+}
+:root[data-appearance] .dashboard-content,
+:root[data-appearance] .dashboard-bottom { gap: var(--ap-gap-widgets); }
+
+:root[data-appearance] .clock-hm { color: var(--ap-heading); }
+:root[data-appearance] .clock-greeting { color: var(--text-primary); font-size: calc(clamp(14px, 1.8vw, 18px) * var(--ap-fs-scale)); }
+:root[data-appearance] .clock-date { color: var(--text-secondary); font-size: var(--ap-fs-secondary); font-weight: 500; }
+:root[data-appearance] .clock-sep,
+:root[data-appearance] .clock-sec { color: var(--text-tertiary); }
+
+/* ── Dividers ── */
+:root[data-appearance] :is(.weather-footer, .cal-footer, .terminal-input-row) { border-top-color: var(--ap-divider); }
+:root[data-appearance] .wx-meta { border-top-color: var(--ap-divider); }
+:root[data-appearance] article.trello-card .kanban-card-content { --kb-divider: var(--ap-card-divider); }
+:root[data-appearance] .card-modal-bar { border-bottom-color: var(--ap-divider); }
+
+/* ── Weather widget ── */
+:root[data-appearance] .wx-seg { font-size: calc(var(--ap-fs-body) * 0.93); }
+:root[data-appearance] .wx-range { font-size: calc(var(--ap-fs-body) * 1.15); font-weight: var(--ap-fw-heading); color: var(--ap-heading); }
+:root[data-appearance] .wx-info { font-size: var(--ap-fs-secondary); border-width: var(--ap-border-w); }
+:root[data-appearance] .wx-week { gap: var(--ap-gap-cards); }
+:root[data-appearance] :is(.wx-day, .wx-mday, .wx-detail, .wx-stat, .wx-segmented, .wx-nav-btn) { border-width: var(--ap-border-w); }
+:root[data-appearance] .wx-day-name { font-size: calc(var(--ap-fs-title) * 0.93); font-weight: var(--ap-fw-heading); }
+:root[data-appearance] .wx-day--today .wx-day-name { color: var(--accent-strong); }
+:root[data-appearance] :is(.wx-day-date, .wx-cond, .wx-meta, .wx-day-nodata, .wx-legend) { font-size: var(--ap-fs-secondary); }
+:root[data-appearance] .wx-cond { line-height: calc(var(--ap-lh) - 0.15); }
+:root[data-appearance] .wx-temp-label,
+:root[data-appearance] .wx-stat-label { font-size: calc(var(--ap-fs-secondary) * 0.88); }
+:root[data-appearance] .wx-temp--max { font-size: calc(22px * var(--ap-fs-scale)); color: var(--ap-heading); }
+:root[data-appearance] .wx-temp--min { font-size: calc(17px * var(--ap-fs-scale)); }
+:root[data-appearance] .wx-stat-value { font-size: calc(16px * var(--ap-fs-scale)); }
+:root[data-appearance] .wx-detail-title strong { font-size: calc(var(--ap-fs-title) * 1.07); color: var(--ap-heading); }
+:root[data-appearance] .wx-detail-title span { font-size: var(--ap-fs-secondary); }
+:root[data-appearance] :is(.wx-outlook p, .wx-error p) { font-size: var(--ap-fs-body); }
+:root[data-appearance] :is(.weather-updated, .weather-attribution) { font-size: var(--ap-fs-secondary); }
+
+/* Weather icons */
+:root[data-appearance] .wx-day .weather-icon-img { width: var(--ap-icon-weather); height: var(--ap-icon-weather); }
+:root[data-appearance] .wx-day .wx-icon-well { width: calc(var(--ap-icon-weather) + 12px); height: calc(var(--ap-icon-weather) + 12px); }
+:root[data-appearance] .wx-icon-well--empty { width: var(--ap-icon-weather); height: var(--ap-icon-weather); }
+:root[data-appearance] .wx-mday-icon .weather-icon-img { width: calc(var(--ap-icon-weather) * 0.58); height: calc(var(--ap-icon-weather) * 0.58); }
+:root[data-appearance] .wx-icon-well--lg { width: calc(var(--ap-icon-weather) * 1.15); height: calc(var(--ap-icon-weather) * 1.15); }
+:root[data-appearance] .wx-icon-well--lg .weather-icon-img { width: calc(var(--ap-icon-weather) * 0.92); height: calc(var(--ap-icon-weather) * 0.92); }
+:root[data-appearance] .wx-mini-icon { width: calc(14px * var(--ap-icon-scale)); height: calc(14px * var(--ap-icon-scale)); }
+:root[data-appearance] :is(.wx-nav-btn, .wx-info) svg { width: calc(18px * var(--ap-icon-scale)); height: calc(18px * var(--ap-icon-scale)); }
+:root[data-appearance] .weather-card svg [stroke] { stroke-width: var(--ap-icon-stroke); }
+:root[data-appearance] .wx-nav-btn svg [stroke] { stroke-width: calc(var(--ap-icon-stroke) * 1.2); }
+
+/* ── ECHO Terminal ── */
+:root[data-appearance] .terminal-msg-text {
+  font-size: var(--ap-fs-body);
+  font-weight: var(--ap-fw-text);
+  line-height: var(--ap-lh);
+}
+:root[data-appearance] .terminal-msg-ts { font-size: calc(var(--ap-fs-secondary) * 0.9); }
+:root[data-appearance] .terminal-input { font-size: var(--ap-fs-body); }
+:root[data-appearance] :is(.insight-btn, .voice-toggle, .voice-test-btn, .terminal-send) {
+  font-size: calc(var(--ap-fs-secondary) * 0.92);
+  border-width: var(--ap-border-w);
+}
+:root[data-appearance] .voice-select { font-size: var(--ap-fs-secondary); border-width: var(--ap-border-w); }
+
+/* ── Google Calendar ── */
+:root[data-appearance] :is(.cal-hint, .cal-empty) { font-size: var(--ap-fs-body); line-height: var(--ap-lh); }
+:root[data-appearance] .cal-event { border-width: var(--ap-border-w); }
+:root[data-appearance] .cal-event-title { font-size: var(--ap-fs-title); font-weight: var(--ap-fw-heading); color: var(--ap-heading); }
+:root[data-appearance] :is(.cal-event-time, .cal-event-end, .cal-disconnect) { font-size: var(--ap-fs-secondary); }
+:root[data-appearance] .cal-connect-btn { font-size: var(--ap-fs-body); border-width: var(--ap-border-w); }
+
+/* ── Philips Hue ── */
+:root[data-appearance] .hue-light-name { font-size: var(--ap-fs-title); color: var(--text-primary); }
+:root[data-appearance] .hue-light-badge { font-size: var(--ap-fs-secondary); }
+:root[data-appearance] .hue-btn { font-size: var(--ap-fs-secondary); border-width: var(--ap-border-w); }
+
+/* ── Primary buttons (custom button colours) ── */
+:root[data-appearance] :is(.kanban-add-button, .wx-btn, .cal-connect-btn, .terminal-send, .account-primary, .ap-btn-primary):not(:disabled) {
+  color: var(--ap-btn-text);
+  background: var(--ap-btn-bg);
+  border-color: var(--ap-btn-bg);
+}
+:root[data-appearance] :is(.kanban-add-button, .wx-btn, .cal-connect-btn, .terminal-send, .account-primary, .ap-btn-primary):not(:disabled):hover {
+  color: var(--ap-btn-text);
+  background: var(--ap-btn-hover);
+  border-color: var(--ap-btn-hover);
+}
+
+/* ── Kanban board ── */
+:root[data-appearance] .kanban-title {
+  color: var(--ap-heading);
+  font-size: calc(clamp(28px, 4vw, 42px) * var(--ap-fs-scale));
+}
+:root[data-appearance] .trello-lists { gap: var(--ap-gap-lists); border-width: var(--ap-border-w); }
+:root[data-appearance] .trello-list {
+  border-width: var(--ap-border-w);
+  border-radius: var(--ap-radius-list);
+}
+:root[data-appearance] .trello-list--colored { border-top-width: max(3px, var(--ap-border-w)); }
+:root[data-appearance] .trello-list-header h2 {
+  font-size: var(--ap-fs-heading);
+  font-weight: var(--ap-fw-heading);
+  color: var(--ap-heading);
+}
+:root[data-appearance] .trello-list--colored .trello-list-header h2 { color: var(--list-accent); }
+:root[data-appearance] .trello-list-header span { font-size: var(--ap-fs-secondary); }
+:root[data-appearance] :is(.trello-cards, .trello-card-slot) { gap: var(--ap-gap-cards); }
+:root[data-appearance] .trello-card {
+  padding: var(--ap-pad-kanban);
+  border-width: var(--ap-border-w);
+  border-radius: var(--ap-radius-card);
+}
+:root[data-appearance] article.trello-card .kanban-card-title,
+:root[data-appearance] .trello-card strong {
+  font-size: var(--ap-fs-title);
+  font-weight: var(--ap-fw-heading);
+  color: var(--ap-heading);
+}
+:root[data-appearance] article.trello-card .kanban-card-context,
+:root[data-appearance] .trello-card p {
+  font-size: var(--ap-fs-context);
+  font-weight: var(--ap-fw-text);
+  line-height: var(--ap-lh);
+  color: var(--text-secondary);
+}
+:root[data-appearance] article.trello-card .kanban-card-priority-row .kanban-priority { font-size: max(10px, calc(var(--ap-fs-secondary) * 0.85)); }
+:root[data-appearance] :is(.kanban-due-date, .kanban-completed-date, .trello-cards-empty, .trello-history-text small) { font-size: var(--ap-fs-secondary); }
+:root[data-appearance] :is(.trello-add-card, .trello-add-list > button) { font-size: var(--ap-fs-secondary); }
+:root[data-appearance] :is(.trello-card-edit, .trello-menu-trigger, .card-icon-button) { color: var(--icon-color); }
+:root[data-appearance] .card-section h3 span { color: var(--icon-color); }
+
+/* ── Card details (Kanban card modal) ── */
+:root[data-appearance] .card-modal { border-width: var(--ap-border-w); border-radius: var(--radius); }
+:root[data-appearance] .card-title-input { font-size: calc(var(--ap-fs-title) * 1.7); font-weight: var(--ap-fw-heading); color: var(--ap-heading); }
+:root[data-appearance] .card-section h3 { font-size: calc(var(--ap-fs-heading) * 1.15); font-weight: var(--ap-fw-heading); color: var(--ap-heading); }
+:root[data-appearance] .card-field-label { font-size: calc(var(--ap-fs-secondary) * 0.92); color: var(--text-secondary); }
+:root[data-appearance] .card-description {
+  font-size: var(--ap-fs-context);
+  line-height: var(--ap-lh);
+  color: var(--text-primary);
+  border-width: var(--ap-border-w);
+}
+:root[data-appearance] .card-modal-meta { font-size: var(--ap-fs-secondary); color: var(--text-secondary); }
+
+/* ── Background photo (only while one is set: <html data-photo>) ──
+   Photo and colour layer sit at the bottom of .shell. Widgets, lists, cards and the sidebar stay
+   solid; text that would otherwise lie directly on the photo gets its own surface. */
+:root[data-photo] .shell::before,
+:root[data-photo] .shell::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+:root[data-photo] .shell::before {
+  /* Larger than the screen, so blurring leaves no pale edges. */
+  inset: calc(var(--ap-photo-blur) * -2);
+  background: var(--ap-photo) center / cover no-repeat;
+  filter: blur(var(--ap-photo-blur));
+}
+:root[data-photo] .shell::after { inset: 0; background: var(--bg); opacity: var(--ap-photo-tint); }
+:root[data-photo] .shell:has(.main > .dashboard-home)::after { background: var(--ap-dashboard-bg); }
+
+:root[data-appearance][data-photo] .main:has(> .dashboard-home),
+:root[data-photo] .trello-lists { background: transparent; }
+
+:root[data-photo] :is(.dashboard-header, .kanban-header, .vp-page-header) {
+  padding: 14px var(--ap-pad);
+  background: var(--surface-raised);
+  border: max(1px, var(--ap-border-w)) solid var(--border);
+  border-radius: var(--radius);
+}
+:root[data-photo] .kanban-state { background: var(--surface-raised); }
+:root[data-photo] .vp-panel { background: var(--surface-raised); }
+:root[data-photo] .trello-add-list,
+:root[data-theme="light"][data-photo] .trello-add-list { background: var(--kb-list); }
+:root[data-photo] .trello-scroll-controls { border-top-color: transparent; }
+:root[data-photo] .trello-scroll-controls button { background: var(--surface-raised); border-color: var(--border-bright); }
+:root[data-photo] .trello-scroll-controls button:disabled { opacity: 1; color: var(--text-tertiary); border-style: dashed; }
+@media (max-width: 720px) {
+  /* Keep clear of the floating account button. */
+  :root[data-photo] :is(.dashboard-header, .kanban-header, .vp-page-header) { padding-right: 56px; }
+}

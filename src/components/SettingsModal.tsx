@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { BACKGROUND_PRESETS, DEFAULT_BACKGROUND, type BackgroundId } from '../hooks/useBackground'
 import { getAiHistorySetting, setAiHistorySetting } from '../services/profileService'
 
 interface SettingsModalProps {
-  background: BackgroundId
-  onSelectBackground: (id: BackgroundId) => void
-  onReset: () => void
   onClose: () => void
-  /** Signed-in user; account-bound settings are only shown when present. */
-  userId: string | null
+  /** Signed-in user; the ECHO assistant setting is account-bound. */
+  userId: string
 }
 
-export default function SettingsModal({ background, onSelectBackground, onReset, onClose, userId }: SettingsModalProps) {
+/**
+ * Settings → ECHO-assistent. Display settings moved to their own page
+ * (Settings → Weergave-instellingen, /settings/display).
+ */
+export default function SettingsModal({ onClose, userId }: SettingsModalProps) {
   const dialogRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -38,26 +38,13 @@ export default function SettingsModal({ background, onSelectBackground, onReset,
       <section ref={dialogRef} className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" onMouseDown={(event) => event.stopPropagation()}>
         <header className="settings-header">
           <div>
-            <p className="kanban-eyebrow">ECHO</p>
-            <h2 id="settings-title">Instellingen</h2>
+            <p className="kanban-eyebrow">Instellingen</p>
+            <h2 id="settings-title">ECHO-assistent</h2>
           </div>
           <button className="settings-close" type="button" aria-label="Instellingen sluiten" onClick={onClose}>×</button>
         </header>
 
-        <fieldset className="settings-section">
-          <legend>Display settings</legend>
-          <p className="settings-hint">Achtergrond van de app. Wordt op dit apparaat bewaard.</p>
-          <div className="settings-presets">
-            {BACKGROUND_PRESETS.map((preset) => <label key={preset.id} className={`settings-preset${background === preset.id ? ' settings-preset--active' : ''}`}>
-              <input type="radio" name="echo-background" value={preset.id} checked={background === preset.id} onChange={() => onSelectBackground(preset.id)} />
-              <span className="settings-swatch" style={{ background: preset.swatch }} aria-hidden="true" />
-              <span className="settings-preset-text"><strong>{preset.label}</strong><small>{preset.description}</small></span>
-            </label>)}
-          </div>
-          <button className="settings-reset" type="button" onClick={onReset} disabled={background === DEFAULT_BACKGROUND}>Herstel standaard</button>
-        </fieldset>
-
-        {userId && <AiHistorySetting userId={userId} />}
+        <AiHistorySetting userId={userId} />
       </section>
     </div>,
     document.body,

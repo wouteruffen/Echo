@@ -211,6 +211,51 @@ body::after {
 :root { --surface-solid: #131821; }
 [data-theme="light"] { --surface-solid: #ffffff; }
 
+/* ── Layered surface & solid text tokens ──────────────────
+   Solid (non-opacity) colours for clear layering and WCAG AA text.
+   Surfaces are mixed from --bg so they follow the background presets.
+   Used by the Dashboard Home; available to other pages as well. */
+:root {
+  --surface-raised: color-mix(in srgb, var(--bg), #dbe6ff 8%);
+  --surface-inset: color-mix(in srgb, var(--bg), #dbe6ff 13%);
+  --surface-hover: color-mix(in srgb, var(--bg), #dbe6ff 17%);
+  --border-strong: color-mix(in srgb, var(--bg), #dbe6ff 19%);
+  --border-stronger: color-mix(in srgb, var(--bg), #dbe6ff 30%);
+  --text-primary: #eef1f6;      /* ≈15:1 on raised surface */
+  --text-secondary: #bcc4d1;    /* ≈9.5:1 */
+  --text-tertiary: #9aa4b5;     /* ≈6.5:1 — smallest labels still AA */
+  --icon-color: #c9d3e2;
+  --accent-strong: #6aaeff;     /* accent used as text/icon on dark surfaces */
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, var(--surface-raised));
+  --accent-border: color-mix(in srgb, var(--accent) 55%, var(--surface-raised));
+  --teal: #3ed3c3;
+  --rain: #7cc0ea;
+  --sun: #f2c14e;
+  --on-accent: #06101f;
+  --shadow-raised: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 28px rgba(0, 0, 0, 0.35);
+  --focus-ring: 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--accent-strong);
+}
+
+[data-theme="light"] {
+  --surface-raised: #ffffff;
+  --surface-inset: color-mix(in srgb, var(--bg) 30%, #ffffff);
+  --surface-hover: color-mix(in srgb, var(--bg) 55%, #ffffff);
+  --border-strong: #c3ccd9;
+  --border-stronger: #97a3b6;
+  --text-primary: #0f1420;      /* ≈18:1 on white */
+  --text-secondary: #384152;    /* ≈10:1 */
+  --text-tertiary: #4f5a6c;     /* ≈7:1 */
+  --icon-color: #334155;
+  --accent-strong: #1d4ed8;     /* ≈6.7:1 on white */
+  --accent-soft: #e3ecfd;
+  --accent-border: #7aa2f0;
+  --teal: #0f766e;
+  --rain: #0369a1;
+  --sun: #a15c07;
+  --on-accent: #ffffff;
+  --shadow-raised: 0 1px 2px rgba(15, 23, 42, 0.08), 0 4px 14px rgba(15, 23, 42, 0.07), 0 12px 32px rgba(15, 23, 42, 0.06);
+}
+
 /* ── Background presets (Settings → Display settings) ─────
    Each preset has a dark- and light-theme variant so text stays readable. */
 html[data-bg="midnight"] { --bg: #0b1430; --surface-solid: #141f40; }

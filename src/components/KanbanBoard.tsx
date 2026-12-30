@@ -400,9 +400,16 @@ export default function KanbanBoard() {
                     { label: 'Kaart verplaatsen…', onSelect: () => setCardMenu({ ...cardMenu, mode: 'move' }), keepOpen: true },
                     { label: 'Kaart verwijderen', onSelect: () => { void removeCard(card) }, danger: true },
                   ] : lists.filter((target) => target.id !== list.id).map((target) => ({ label: `→ ${target.title}`, onSelect: () => { void moveCard(card.id, target, cardsFor(target).length) } }))} />}
-                <strong>{card.title}</strong>
-                {card.description && <p>{card.description}</p>}
-                <footer><span className={`kanban-priority kanban-priority--${card.priority}`}>{priorityLabels[card.priority]}</span>{readDate(card.due_at) && <span className="kanban-due-date">◷ {readDate(card.due_at)}</span>}{isDoneList(list) && readDate(card.completed_at ?? null) && <span className="kanban-completed-date" title="Afgerond">✓ {readDate(card.completed_at ?? null)}</span>}</footer>
+                <div className="kanban-card-content">
+                  <div className="kanban-card-title">{card.title}</div>
+                  <div className="kanban-card-priority-row">
+                    <span className={`kanban-priority kanban-priority--${card.priority}`}>{priorityLabels[card.priority]}</span>
+                  </div>
+                  {card.description && <div className="kanban-card-context">{card.description}</div>}
+                </div>
+                {(readDate(card.due_at) || (isDoneList(list) && readDate(card.completed_at ?? null))) && (
+                  <footer>{readDate(card.due_at) && <span className="kanban-due-date">◷ {readDate(card.due_at)}</span>}{isDoneList(list) && readDate(card.completed_at ?? null) && <span className="kanban-completed-date" title="Afgerond">✓ {readDate(card.completed_at ?? null)}</span>}</footer>
+                )}
               </article>
             </div>)}
             {isDropList && (historyCollapsed || dropTarget.index >= visibleCards.length) && indicator}

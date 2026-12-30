@@ -1,0 +1,93 @@
+/* ── Settings menu (sidebar gear) ─────────────────────────────────────────
+   Fully opaque; uses the appearance tokens so it follows the user's settings. */
+.settings-menu {
+  z-index: 1500;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100svh - 16px);
+  overflow-y: auto;
+  color: var(--text-primary);
+  background: var(--surface-solid);
+  border: max(1px, var(--ap-border-w, 1px)) solid var(--border-bright);
+  border-radius: var(--radius, 16px);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25);
+  opacity: 1;
+  backdrop-filter: none;
+  animation: settings-menu-in 0.14s ease-out;
+}
+[data-theme="light"] .settings-menu { box-shadow: 0 18px 48px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.1); }
+
+@keyframes settings-menu-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .settings-menu { animation: none; } }
+
+.settings-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 12px 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.settings-menu-title {
+  font-size: var(--ap-fs-heading, 12px);
+  font-weight: var(--ap-fw-heading, 600);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ap-heading, var(--text-primary));
+}
+.settings-menu-close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--icon-color, var(--text-secondary));
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.settings-menu-close:hover { color: var(--text-primary); background: var(--surface-hover); }
+
+.settings-menu-items { display: flex; flex-direction: column; gap: 4px; padding: 8px; }
+
+.settings-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 10px;
+  text-align: left;
+  color: var(--text-primary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm, 10px);
+  font: inherit;
+  cursor: pointer;
+}
+.settings-menu-item:hover { background: var(--surface-hover); border-color: var(--border); }
+.settings-menu-item--active { background: var(--accent-soft); border-color: var(--accent-border); }
+
+.settings-menu-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--icon-color, var(--text-secondary));
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.settings-menu-item--active .settings-menu-icon { color: var(--accent-strong); border-color: var(--accent-border); }
+
+.settings-menu-text { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; }
+.settings-menu-text strong { font-size: var(--ap-fs-title, 14px); font-weight: var(--ap-fw-heading, 600); color: var(--ap-heading, var(--text-primary)); }
+.settings-menu-text small { font-size: var(--ap-fs-secondary, 12px); line-height: 1.35; color: var(--text-secondary); }
+.settings-menu-chevron { color: var(--text-secondary); font-size: 20px; line-height: 1; }
+
+.settings-menu :is(button):focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+
+.ap-icon [stroke] { stroke-width: var(--ap-icon-stroke, 2); }

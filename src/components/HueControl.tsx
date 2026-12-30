@@ -58,7 +58,6 @@ export default function HueControl() {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.4, duration: 0.6 }}
-      whileHover={{ borderColor: 'rgba(255,255,255,0.12)' }}
     >
       <div className="card-header">
         <span className="card-label">Philips Hue</span>

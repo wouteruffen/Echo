@@ -400,155 +400,550 @@
   animation: pulse 2s ease-in-out infinite;
 }
 
-/* ── Day cards grid ─────────────────────────────────────── */
-.weather-days-grid {
+/* ── Weather widget: toolbar (view switch + period navigation) ── */
+.wx-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin-bottom: 12px;
+}
+
+.wx-segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+}
+
+.wx-seg {
+  padding: 6px 18px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.wx-seg:hover:not(.wx-seg--active) {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.wx-seg--active {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.wx-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wx-nav-btn {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border-stronger);
+  border-radius: 9px;
+  background: var(--surface-inset);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.wx-nav-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-strong);
+}
+
+.wx-nav-btn:disabled {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--border-strong);
+  color: var(--border-stronger);
+  cursor: not-allowed;
+}
+
+.wx-range {
+  min-width: 210px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: center;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.wx-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 7px 11px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  background: var(--surface-inset);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+}
+
+.wx-info svg { flex-shrink: 0; color: var(--accent-strong); }
+
+/* ── Weather: icon well (keeps white cloud outlines visible in light mode) ── */
+.wx-icon-well {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 6px 0 4px;
+  border-radius: 50%;
+  background: var(--icon-well);
+}
+
+.wx-icon-well--lg { width: 60px; height: 60px; margin: 0; flex-shrink: 0; }
+
+.wx-icon-well--empty {
+  width: 52px;
+  height: 52px;
+  margin: 12px 0 10px;
+  background: transparent;
+  border: 1.5px dashed var(--border-stronger);
+}
+
+[data-theme="light"] .weather-card .weather-icon-img {
+  filter: drop-shadow(0 1px 1.2px rgba(15, 23, 42, 0.45));
+}
+
+/* ── Weather: week view ── */
+.wx-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 10px;
 }
 
-.weather-day-card {
+.wx-day-item { display: flex; min-width: 0; }
+
+.wx-day {
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  padding: 14px 10px 12px;
   text-align: center;
-  padding: 18px 10px 14px;
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid transparent;
-  gap: 0;
-  transition: background 0.2s, border-color 0.2s;
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--surface-inset);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
 }
 
-.weather-day-card:hover {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: var(--border);
+button.wx-day { cursor: pointer; }
+
+button.wx-day:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-stronger);
 }
 
-.weather-day-card--today {
-  background: rgba(79, 156, 249, 0.05);
-  border-color: rgba(79, 156, 249, 0.18);
+.wx-day--today { border-color: var(--accent-border); }
+
+.wx-day--selected,
+button.wx-day--selected:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-.weather-day-card--today:hover {
-  background: rgba(79, 156, 249, 0.08);
-  border-color: rgba(79, 156, 249, 0.28);
+.wx-day--empty {
+  background: transparent;
+  border-style: dashed;
 }
 
-/* Label */
-.wdc-label {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  color: var(--text-muted);
-  margin-bottom: 12px;
+/* Selected tiles sit on an accent tint: lift the smallest labels to stay AA. */
+.wx-day--selected .wx-temp-label,
+.wx-day--selected .wx-day-date { color: var(--text-secondary); }
+
+/* Light theme: data days are white "raised" tiles; empty days recede into a grey inset. */
+[data-theme="light"] button.wx-day,
+[data-theme="light"] .wx-mday--data {
+  background: var(--surface-raised);
+  border-color: var(--border-stronger);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
-.weather-day-card--today .wdc-label {
-  color: var(--accent);
+[data-theme="light"] button.wx-day:hover,
+[data-theme="light"] .wx-mday--data:hover { background: var(--surface-inset); }
+
+[data-theme="light"] .wx-day--empty,
+[data-theme="light"] .wx-mday--none:not(.wx-mday--trend) { background: var(--surface-inset); }
+
+[data-theme="light"] .wx-day--today:not(.wx-day--selected),
+[data-theme="light"] .wx-mday--today:not(.wx-mday--selected) { border-color: var(--accent-border); }
+
+[data-theme="light"] .wx-day--selected,
+[data-theme="light"] button.wx-day--selected:hover,
+[data-theme="light"] .wx-mday--selected,
+[data-theme="light"] .wx-mday--selected:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 
-/* Icon */
-.wdc-icon {
-  width: 64px;
-  height: 64px;
-  margin-bottom: 10px;
+.wx-day-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.wx-day--today .wx-day-name { color: var(--accent-strong); }
+
+.wx-day-date {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.wx-temps {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-}
-
-/* Temperatures */
-.wdc-temp-block {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  margin-bottom: 6px;
-}
-
-.wdc-current {
-  font-size: 34px;
-  font-weight: 200;
-  letter-spacing: -0.04em;
-  color: var(--text);
-  line-height: 1;
-}
-
-.wdc-highlow {
-  font-size: 11px;
-  color: var(--text-muted);
-  letter-spacing: 0.02em;
+  gap: 12px;
   margin-top: 2px;
 }
 
-.wdc-range {
-  display: flex;
-  align-items: baseline;
-  gap: 3px;
-}
-
-.wdc-high {
-  font-size: 20px;
-  font-weight: 300;
-  color: var(--text);
-  letter-spacing: -0.02em;
-}
-
-.wdc-slash {
-  font-size: 14px;
-  color: var(--border-bright);
-}
-
-.wdc-low {
-  font-size: 15px;
-  font-weight: 300;
-  color: var(--text-muted);
-}
-
-/* Description */
-.wdc-desc {
-  font-size: 11px;
-  color: var(--text-dim);
-  line-height: 1.35;
-  margin-bottom: 12px;
-  min-height: 30px;
-  display: flex;
-  align-items: center;
-}
-
-/* Detail rows */
-.wdc-details {
-  width: 100%;
+.wx-temp {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-
-.wdc-row {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.wx-temp--max { font-size: 22px; font-weight: 600; color: var(--text-primary); }
+.wx-temp--min { font-size: 17px; font-weight: 500; color: var(--text-secondary); }
+
+.wx-temp-label {
+  margin-bottom: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.wx-cond {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+.wx-meta {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-strong);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.wx-cond + .wx-meta { margin-top: auto; }
+.wx-day .wx-cond { margin-bottom: 8px; }
+
+.wx-meta-item { display: inline-flex; align-items: center; gap: 4px; }
+
+.wx-mini-icon { flex-shrink: 0; }
+.wx-mini-icon--rain { color: var(--rain); }
+.wx-mini-icon--sun  { color: var(--sun); }
+
+.wx-day-nodata {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-tertiary);
+}
+
+/* ── Weather: month view ── */
+.wx-month-grid { display: flex; flex-direction: column; gap: 6px; }
+
+.wx-month-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.wx-month-wd {
+  padding: 2px 0;
   font-size: 11px;
-  gap: 4px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--text-tertiary);
 }
 
-.wdc-row-label {
-  color: var(--text-muted);
+.wx-mday-cell { display: flex; min-width: 0; }
+
+.wx-mday {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  width: 100%;
+  min-width: 0;
+  min-height: 76px;
+  padding: 6px 4px 7px;
+  font: inherit;
+  color: var(--text-primary);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+}
+
+.wx-mday--blank { border-color: transparent; }
+
+.wx-mday--trend {
+  border-style: dashed;
+  border-color: var(--accent-border);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.wx-mday--data {
+  background: var(--surface-inset);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+.wx-mday--data:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-stronger);
+}
+
+.wx-mday--selected,
+.wx-mday--selected:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.wx-mday-num {
+  align-self: flex-start;
+  min-width: 20px;
+  padding: 0 5px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  color: var(--text-secondary);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wx-mday--data .wx-mday-num { color: var(--text-primary); }
+.wx-mday--none .wx-mday-num { color: var(--text-tertiary); }
+
+.wx-mday--today { border-color: var(--accent-border); }
+.wx-mday--today .wx-mday-num { background: var(--accent); color: var(--on-accent); }
+
+.wx-mday-icon { display: grid; place-items: center; height: 30px; }
+
+.wx-mday-temp {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-.wdc-row-value {
-  color: var(--text-dim);
-  font-weight: 500;
-  text-align: right;
-  white-space: nowrap;
+.wx-mday-low { font-weight: 500; color: var(--text-secondary); }
+
+.wx-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
 }
 
-.wdc-rain { color: #6ab0d4; }
-.wdc-sun  { color: #d4a84a; }
+.wx-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+
+.wx-legend-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+}
+
+.wx-legend-swatch--data  { background: var(--surface-inset); border-color: var(--border-stronger); }
+.wx-legend-swatch--trend { border-style: dashed; border-color: var(--accent-border); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.wx-legend-swatch--none  { background: transparent; }
+[data-theme="light"] .wx-legend-swatch--data { background: var(--surface-raised); }
+[data-theme="light"] .wx-legend-swatch--none { background: var(--surface-inset); }
+
+/* ── Weather: selected-day detail ── */
+.wx-detail {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+}
+
+.wx-detail-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+.wx-detail-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wx-detail-title strong { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+.wx-detail-title span { font-size: 13px; color: var(--text-secondary); }
+
+.wx-detail-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--green);
+}
+
+.wx-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.wx-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 11px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+}
+
+.wx-stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.wx-stat-value {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Weather: long-term outlook (text only) ── */
+.wx-outlook {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--teal);
+  border-radius: 10px;
+}
+
+.wx-outlook strong { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.wx-outlook p { margin: 4px 0 6px; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
+.wx-outlook-note { font-size: 12px; color: var(--text-tertiary); }
+
+/* ── Weather: error state (no sample data) ── */
+.wx-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 16px;
+  background: color-mix(in srgb, var(--red) 8%, var(--surface-raised));
+  border: 1px solid color-mix(in srgb, var(--red) 40%, var(--border-strong));
+  border-radius: 12px;
+}
+
+.wx-error strong { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.wx-error p { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+
+.wx-btn {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wx-btn:hover { background: color-mix(in srgb, var(--accent) 85%, var(--text-primary)); }
+
+/* ── Weather: responsive ── */
+@media (max-width: 1100px) {
+  .wx-week {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(136px, 1fr);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding-bottom: 6px;
+    scrollbar-width: thin;
+  }
+
+  .wx-week > * { scroll-snap-align: start; }
+}
+
+@media (max-width: 640px) {
+  .wx-toolbar { flex-direction: column; align-items: stretch; }
+  .wx-segmented { align-self: flex-start; }
+  .wx-nav { justify-content: space-between; }
+  .wx-range { min-width: 0; flex: 1; font-size: 15px; }
+  .wx-mday { min-height: 60px; padding: 4px 2px; }
+  .wx-mday-icon { height: 24px; }
+  .wx-mday-icon .weather-icon-img { width: 24px; height: 24px; }
+  .wx-mday-low { display: none; }
+}
 
 .weather-loading {
   display: flex;
@@ -1222,20 +1617,267 @@
   color: var(--text);
 }
 
-/* ── Responsive ─────────────────────────────────────────── */
-@media (max-width: 860px) {
-  .weather-days-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
+/* ── Dashboard Home: clarity layer ──────────────────────────
+   Scoped to the Home route (.dashboard-home) so other pages keep their look.
+   Remaps the legacy opacity-based tokens to solid, AA-contrast ones from
+   index.css, then sharpens cards, headings, controls and states. */
+.dashboard-home {
+  --text: var(--text-primary);
+  --text-dim: var(--text-secondary);
+  --text-muted: var(--text-tertiary);
+  --bg-card: var(--surface-raised);
+  --bg-card-hover: var(--surface-hover);
+  --border: var(--border-strong);
+  --border-bright: var(--border-stronger);
+  --accent-dim: var(--accent-strong);
+  --icon-well: color-mix(in srgb, var(--surface-inset), #9cc3ff 12%);
 
-  .dashboard-bottom {
-    grid-template-columns: 1fr;
-  }
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  color: var(--text-primary);
 }
 
-@media (max-width: 540px) {
-  .weather-days-grid {
-    grid-template-columns: repeat(2, 1fr);
+/* Light theme: deepen status colours that are too pale for small text on white. */
+[data-theme="light"] .dashboard-home {
+  --green: #047857;
+  --amber: #b45309;
+  --red: #b91c1c;
+  --icon-well: #dfe9f7;
+}
+
+/* Header */
+.dashboard-home .clock-greeting { font-weight: 400; color: var(--text-primary); }
+.dashboard-home .clock-date { font-size: 12.5px; font-weight: 500; color: var(--text-secondary); }
+.dashboard-home .clock-sec,
+.dashboard-home .clock-sep { color: var(--text-tertiary); }
+
+/* Cards */
+.dashboard-home .card {
+  padding: 22px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-raised);
+}
+
+.dashboard-home .card:hover { border-color: var(--border-stronger); }
+
+.dashboard-home .card-header { gap: 12px; margin-bottom: 18px; }
+
+.dashboard-home .card-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--text-primary);
+}
+
+.dashboard-home .card-label::before {
+  content: '';
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--accent), var(--teal));
+}
+
+.dashboard-home .card-tag {
+  padding: 3px 10px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  background: var(--surface-inset);
+  border-color: var(--border-strong);
+}
+
+.dashboard-home .card-tag.green {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 12%, var(--surface-raised));
+  border-color: color-mix(in srgb, var(--green) 40%, var(--surface-raised));
+}
+
+.dashboard-home .card-tag.accent {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.dashboard-home .weather-live-badge { font-size: 11px; }
+.dashboard-home .weather-loading-dot { background: var(--border-stronger); }
+
+.dashboard-home .weather-footer { border-top-color: var(--border-strong); }
+.dashboard-home .weather-updated { font-size: 12px; color: var(--text-tertiary); letter-spacing: 0; }
+.dashboard-home .weather-attribution { font-size: 12px; color: var(--text-secondary); letter-spacing: 0; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--border-stronger); }
+.dashboard-home .weather-attribution:hover { color: var(--accent-strong); text-decoration-color: currentColor; }
+
+/* Keyboard focus: one clear ring for every control on the page */
+.dashboard-home :is(button, a, select):focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+/* Echo terminal: keeps its accent identity, but as a solid raised surface */
+.dashboard-home .echo-terminal {
+  background: color-mix(in srgb, var(--surface-raised), var(--accent) 4%);
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--border-strong));
+  box-shadow: var(--shadow-raised);
+}
+
+.dashboard-home .terminal-msg-text { font-size: 13.5px; }
+.dashboard-home .terminal-msg--user .terminal-msg-text { color: var(--text-secondary); }
+.dashboard-home .terminal-msg-ts { font-size: 10.5px; color: var(--text-tertiary); }
+.dashboard-home .terminal-msg--user .terminal-prompt { color: var(--text-tertiary); }
+.dashboard-home .terminal-msg--echo .terminal-prompt,
+.dashboard-home .terminal-input-prompt { color: var(--accent-strong); }
+.dashboard-home .terminal-input-row { border-top-color: var(--border-strong); }
+.dashboard-home .terminal-input { font-size: 14px; color: var(--text-primary); }
+.dashboard-home .terminal-input::placeholder { color: var(--text-tertiary); }
+
+/* Small pill controls in the terminal header and voice row */
+.dashboard-home :is(.insight-btn, .voice-toggle, .voice-test-btn, .terminal-send) {
+  padding: 5px 11px;
+  font-size: 11px;
+}
+
+.dashboard-home :is(.voice-toggle, .voice-test-btn) {
+  color: var(--text-secondary);
+  background: var(--surface-inset);
+  border-color: var(--border-strong);
+}
+
+.dashboard-home :is(.voice-toggle, .voice-test-btn):hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+  border-color: var(--border-stronger);
+}
+
+.dashboard-home .voice-toggle--active,
+.dashboard-home .terminal-send {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.dashboard-home .voice-toggle--active:hover,
+.dashboard-home .terminal-send:hover:not(:disabled) {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.dashboard-home .insight-btn {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 12%, var(--surface-raised));
+  border-color: color-mix(in srgb, var(--green) 40%, var(--surface-raised));
+}
+
+.dashboard-home .insight-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--green) 22%, var(--surface-raised));
+  border-color: var(--green);
+}
+
+.dashboard-home .voice-select {
+  font-size: 12px;
+  color: var(--text-primary);
+  background: var(--surface-inset);
+  border-color: var(--border-strong);
+}
+
+.dashboard-home .voice-select option { background: var(--surface-solid); color: var(--text-primary); }
+
+/* Disabled controls: clearly inactive, without fading text to illegibility */
+.dashboard-home :is(.insight-btn, .voice-test-btn, .terminal-send, .hue-btn, .cal-connect-btn, .voice-select):disabled {
+  opacity: 1;
+  color: var(--text-tertiary);
+  background: transparent;
+  border-color: var(--border-strong);
+  border-style: dashed;
+}
+
+.dashboard-home .terminal-input:disabled { opacity: 1; color: var(--text-tertiary); }
+
+/* Google Calendar */
+.dashboard-home .cal-hint,
+.dashboard-home .cal-empty { color: var(--text-secondary); }
+
+.dashboard-home .cal-connect-btn {
+  font-size: 13px;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.dashboard-home .cal-connect-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--accent) 26%, var(--surface-raised));
+  border-color: var(--accent);
+}
+
+.dashboard-home .cal-event {
+  padding: 9px 12px;
+  background: var(--surface-inset);
+  border-color: var(--border-strong);
+}
+
+.dashboard-home .cal-event:hover { background: var(--surface-hover); border-color: var(--border-stronger); }
+.dashboard-home .cal-event-time { color: var(--accent-strong); }
+.dashboard-home .cal-event-title { color: var(--text-primary); }
+.dashboard-home .cal-event-end { font-size: 12px; color: var(--text-secondary); }
+.dashboard-home .cal-footer { border-top-color: var(--border-strong); }
+.dashboard-home .cal-disconnect { font-size: 11px; color: var(--text-secondary); }
+
+.dashboard-home :is(.cal-error, .hue-error) {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 9%, var(--surface-raised));
+  border-color: color-mix(in srgb, var(--red) 40%, var(--surface-raised));
+}
+
+/* Philips Hue */
+.dashboard-home .hue-light-dot { width: 9px; height: 9px; background: var(--border-stronger); }
+.dashboard-home .hue-light-dot--on { background: var(--amber); }
+.dashboard-home .hue-light-name { font-size: 13px; color: var(--text-primary); }
+.dashboard-home .hue-light-badge { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+
+.dashboard-home .hue-btn {
+  padding: 9px 0;
+  font-size: 12px;
+  color: var(--text-primary);
+  background: var(--surface-inset);
+  border-color: var(--border-strong);
+}
+
+.dashboard-home .hue-btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-stronger); }
+
+.dashboard-home .hue-btn--accent {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.dashboard-home .hue-btn--accent:hover:not(:disabled) { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+
+.dashboard-home .hue-btn--amber {
+  color: var(--amber);
+  background: color-mix(in srgb, var(--amber) 12%, var(--surface-raised));
+  border-color: color-mix(in srgb, var(--amber) 45%, var(--surface-raised));
+}
+
+.dashboard-home .hue-btn--amber:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--amber) 22%, var(--surface-raised));
+  border-color: var(--amber);
+}
+
+/* Dashboard responsive: keep two columns on laptops, stack on tablets */
+@media (min-width: 861px) and (max-width: 1100px) {
+  .dashboard-home .dashboard-bottom { grid-template-columns: 1fr 260px; }
+}
+
+/* ── Responsive ─────────────────────────────────────────── */
+@media (max-width: 860px) {
+  .dashboard-bottom {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -2325,8 +2967,21 @@
 .trello-card:focus-within .trello-card-edit, .trello-card-edit[aria-expanded="true"] { opacity: 1; transform: translateY(0); }
 .trello-card-edit:focus-visible { opacity: 1; outline: 2px solid var(--accent); outline-offset: 1px; }
 .trello-card > strong { padding-right: 34px; }
-.trello-card-heading { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding-right: 34px; }
-.trello-card-heading strong { overflow-wrap: anywhere; }
+/* Kanban card sections: title / priority row / context (each its own block) */
+article.trello-card .kanban-card-content { --kb-divider: rgba(148, 163, 184, 0.22); display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
+[data-theme="light"] article.trello-card .kanban-card-content { --kb-divider: #e2e8f0; }
+article.trello-card .kanban-card-title { display: block; width: 100%; padding-right: 34px; box-sizing: border-box; font-size: 14px; font-weight: 650; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+[data-theme="light"] article.trello-card .kanban-card-title { color: #111827; }
+article.trello-card .kanban-card-priority-row { display: block; width: 100%; margin: 6px 0 10px; line-height: 1; }
+article.trello-card .kanban-card-priority-row .kanban-priority { --prio: #94a3b8; display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; line-height: 1.4; color: var(--prio); background: color-mix(in srgb, var(--prio) 14%, transparent); border: 1px solid color-mix(in srgb, var(--prio) 35%, transparent); }
+article.trello-card .kanban-card-priority-row .kanban-priority--high { --prio: var(--red, #ef4444); }
+article.trello-card .kanban-card-priority-row .kanban-priority--medium { --prio: var(--amber, #f59e0b); }
+[data-theme="light"] article.trello-card .kanban-card-priority-row .kanban-priority--high { color: #b91c1c; }
+[data-theme="light"] article.trello-card .kanban-card-priority-row .kanban-priority--medium { color: #b45309; }
+[data-theme="light"] article.trello-card .kanban-card-priority-row .kanban-priority--low { --prio: #64748b; color: #475569; }
+article.trello-card .kanban-card-priority-row:last-child { margin-bottom: 0; }
+article.trello-card .kanban-card-context { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; text-overflow: ellipsis; padding-top: 10px; border-top: 1px solid var(--kb-divider); font-size: 14px; font-weight: 400; line-height: 1.5; color: #d1d5db; overflow-wrap: anywhere; }
+[data-theme="light"] article.trello-card .kanban-card-context { color: #1f2937; }
 .trello-list-menu button.trello-menu-danger { color: var(--red); }
 .trello-list-menu button.trello-menu-danger:hover { background: var(--red-dim); }
 .kanban-delete-button { margin-right: auto; padding: 9px 13px; color: var(--red); background: transparent; border: 1px solid color-mix(in srgb, var(--red) 45%, transparent); border-radius: 8px; font: inherit; font-size: 12px; cursor: pointer; }

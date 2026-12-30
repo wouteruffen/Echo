@@ -22,10 +22,10 @@ const FILE_MAP: Record<WeatherIconCode, string> = {
   'partly-cloudy': 'cloudy-day-2.svg',
   'mostly-cloudy': 'cloudy-day-3.svg',
   'overcast':      'cloudy.svg',
-  'drizzle':       'rainy-6.svg',   // scattered showers
-  'rain':          'rainy-3.svg',   // steady rain
+  'drizzle':       'rainy-4.svg',   // light rain, no sun
+  'rain':          'rainy-6.svg',   // steady rain, no sun (rainy-1..3 include a sun)
   'thunderstorm':  'thunder.svg',
-  'snow':          'snowy-3.svg',
+  'snow':          'snowy-5.svg',   // no sun (snowy-1..3 include a sun)
   'fog':           'cloudy.svg',
 }
 
@@ -59,7 +59,8 @@ export default function WeatherIcon({ code, size = 64 }: Props) {
       src={url}
       width={size}
       height={size}
-      alt={code}
+      alt=""
+      aria-hidden="true"
       className="weather-icon-img"
       draggable={false}
     />
