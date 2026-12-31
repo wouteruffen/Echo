@@ -26,6 +26,7 @@ export default function Sidebar({ theme, onToggleTheme, lang, onSetLang, onOpenS
   const isHome = location.pathname === '/'
   const isVoicePlayground = location.pathname === '/voice-playground'
   const isBoard = location.pathname === '/board'
+  const isAgents = location.pathname === '/agents'
   const isSettings = location.pathname.startsWith('/settings')
   const menuText = displaySettingsStrings[lang].menu
 
@@ -93,6 +94,22 @@ export default function Sidebar({ theme, onToggleTheme, lang, onSetLang, onOpenS
           <span className="nav-icon">▦</span>
           <span className="nav-label">Board</span>
           {isBoard && (
+            <motion.span
+              className="nav-indicator"
+              layoutId="nav-indicator"
+              transition={{ type: 'spring', stiffness: 400, damping: 35 }}
+            />
+          )}
+        </button>
+
+        <button
+          className={`nav-item ${isAgents ? 'active' : ''}`}
+          title="AI-agents"
+          onClick={() => navigate('/agents')}
+        >
+          <span className="nav-icon">✦</span>
+          <span className="nav-label">Agents</span>
+          {isAgents && (
             <motion.span
               className="nav-indicator"
               layoutId="nav-indicator"

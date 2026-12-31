@@ -56,3 +56,27 @@ Troubleshooting:
 - `401 Invalid JWT` from the gateway before the function runs (can happen on projects that use the new
   JWT signing keys): redeploy with `--no-verify-jwt`. The function still verifies the user itself via
   `auth.getUser()`, so unauthenticated calls stay rejected.
+
+## ECHO Agents (Edge Function `run-agent`)
+
+The **Agents** page (`/agents`) lets ECHO do AI work on one existing card (draft an email, write a section,
+make a plan, summarise, analyse ticked screenshots). It calls `supabase/functions/run-agent`.
+
+- The browser sends `{ cardId, instruction, attachmentIds?, previousRunId?, refinement? }`. The function reads
+  the card, its list name and subtasks with the user's own JWT (RLS applies, no service-role key). Screenshots are
+  only sent when ticked. No completed-task history or other cards are ever sent.
+- The model cannot browse, open links, read external documents or send anything; the system prompt says so.
+- Every run is stored in the existing `agent_proposals` table with `kind = 'agent_run'` (no migration needed):
+  `status` pending = awaiting review, accepted = approved (`payload.savedToCardAt` when saved to the card),
+  rejected = rejected or replaced by a newer version. `payload` holds `instruction`, `refinement`, `parentRunId`,
+  `output`, `approvedOutput` (when edited), `model` and `usage` (Gemini token counts).
+- Saving a result appends it to the card's description. List, status and `completed_at` are never touched.
+- Rate limit: 5 runs per user per minute. Uses the same `GEMINI_API_KEY` secret and model as `analyze-card`.
+
+Deploy:
+
+```bash
+npx supabase functions deploy run-agent --project-ref fnkhqshclojwimelogyq
+```
+
+(Add `--no-verify-jwt` for the same reason as `analyze-card` if the gateway returns `401 Invalid JWT`.)

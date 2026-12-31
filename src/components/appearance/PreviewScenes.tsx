@@ -219,11 +219,6 @@ function SampleBoard() {
     <section className="kanban-page">
       <header className="kanban-header">
         <h1 className="kanban-title">Kanban Board</h1>
-        <button type="button" className="agent-mode agent-mode--green">
-          <span className="agent-mode-dot" aria-hidden="true" />
-          <span className="agent-mode-label">Alleen voorstellen</span>
-          <span className="agent-mode-caret" aria-hidden="true">▾</span>
-        </button>
       </header>
       <section className="trello-board">
         <div className="trello-lists" aria-label="Kanbanbord">

@@ -8,6 +8,7 @@ import HueControl from './components/HueControl'
 import CalendarOverview from './components/CalendarOverview'
 import VoicePlaygroundPage from './pages/VoicePlaygroundPage'
 import KanbanPage from './pages/KanbanPage'
+import AgentsPage from './pages/AgentsPage'
 import { useTheme } from './hooks/useTheme'
 import { useLanguage } from './hooks/useLanguage'
 import SettingsModal from './components/SettingsModal'
@@ -89,6 +90,7 @@ export default function App() {
           } />
           <Route path="/voice-playground" element={<VoicePlaygroundPage />} />
           <Route path="/board" element={<KanbanPage />} />
+          <Route path="/agents" element={<AgentsPage />} />
           <Route path="/settings/display" element={<DisplaySettingsPage lang={lang} saved={appearance} onSave={saveAppearance} appTheme={theme} />} />
         </Routes>
       </main>

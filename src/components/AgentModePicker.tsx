@@ -1,10 +1,15 @@
 import { useCallback, useState } from 'react'
-import { AGENT_MODES, useAgentMode, type AgentMode } from '../hooks/useAgentMode'
+import { AGENT_MODES, type AgentMode, type AgentModeId } from '../hooks/useAgentMode'
 import ListMenu from './ListMenu'
 import ConfirmDialog from './ConfirmDialog'
 
-export default function AgentModePicker() {
-  const { mode, setModeId } = useAgentMode()
+interface Props {
+  mode: AgentMode
+  setModeId: (id: AgentModeId) => void
+}
+
+/** Agent permission mode. Controlled by the page that owns it (the Agents page), so the page can enforce it. */
+export default function AgentModePicker({ mode, setModeId }: Props) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const [pendingAuto, setPendingAuto] = useState<AgentMode | null>(null)
   const close = useCallback(() => setAnchor(null), [])
